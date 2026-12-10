@@ -7,11 +7,11 @@ rust-version.workspace = true
 
 [features]
 default = []
-desktop = ["dep:dioxus"]
+desktop = ["dep:dioxus", "dep:katang-style"]
 
 [dependencies]
 dioxus = { workspace = true, optional = true, features = ["desktop", "launch", "macro", "html", "signals"] }
-katang-style.workspace = true
+katang-style = { workspace = true, optional = true }
 
 [lints]
 workspace = true
