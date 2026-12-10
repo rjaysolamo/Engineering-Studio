@@ -56,6 +56,7 @@ pub fn snap_point(
     geometries: &[Geometry2],
     settings: &SnapSettings,
 ) -> Result<Option<SnapResult>> {
+    validate_settings(settings)?;
     validate_point(cursor)?;
     for geometry in geometries {
         validate_geometry(geometry)?;
@@ -114,8 +115,8 @@ fn candidates(
                     Geometry2::Segment(segment) => points.push(midpoint(segment.start, segment.end)),
                     Geometry2::Rectangle(rect) => {
                         let corners = rect_corners(*rect);
-                        for index in 0..4 {
-                            points.push(midpoint(corners[index], corners[(index + 1) % 4]));
+                        for (index, start) in corners.iter().copied().enumerate() {
+                            points.push(midpoint(start, corners[(index + 1) % 4]));
                         }
                     }
                     Geometry2::Polyline(polyline) => {
@@ -148,6 +149,29 @@ fn candidates(
         }
     }
     Ok(points)
+}
+
+fn validate_settings(settings: &SnapSettings) -> Result<()> {
+    if !settings.tolerance.is_finite() || settings.tolerance <= 0.0 {
+        return Err("snap tolerance must be finite and positive".into());
+    }
+    if settings.modes.is_empty() {
+        return Err("at least one snap mode must be enabled".into());
+    }
+    for (index, mode) in settings.modes.iter().enumerate() {
+        if settings.modes[..index].contains(mode) {
+            return Err("snap modes must not contain duplicates".into());
+        }
+    }
+    if let Some(spacing) = settings.grid_spacing {
+        if !spacing.is_finite() || spacing <= 0.0 {
+            return Err("grid spacing must be finite and positive".into());
+        }
+    }
+    if settings.modes.contains(&SnapMode::Grid) && settings.grid_spacing.is_none() {
+        return Err("grid snapping requires a grid spacing".into());
+    }
+    Ok(())
 }
 
 fn validate_point(point: Point2) -> Result<()> {
@@ -228,9 +252,9 @@ fn geometry_segments(geometries: &[Geometry2]) -> Vec<Segment2> {
             Geometry2::Segment(segment) => segments.push(*segment),
             Geometry2::Rectangle(rect) => {
                 let corners = rect_corners(*rect);
-                for index in 0..4 {
+                for (index, start) in corners.iter().copied().enumerate() {
                     segments.push(Segment2 {
-                        start: corners[index],
+                        start,
                         end: corners[(index + 1) % 4],
                     });
                 }
@@ -285,82 +309,82 @@ mod tests {
         Point2 { x, y }
     }
 
-    fn config(tolerance: f64, mode: SnapMode) -> anyhow::Result<SnapSettings> {
+    fn config(tolerance: f64, mode: SnapMode) -> studio_core::Result<SnapSettings> {
         SnapSettings::new(tolerance, vec![mode], (mode == SnapMode::Grid).then_some(10.0))
     }
 
     #[test]
-    fn grid_snap_respects_world_tolerance() -> anyhow::Result<()> {
+    fn grid_snap_respects_world_tolerance() -> studio_core::Result<()> {
         let settings = config(1.0, SnapMode::Grid)?;
         let result = snap_point(p(10.4, 9.8), &[], &settings)?;
-        assert_eq!(result.ok_or_else(|| anyhow::anyhow!("missing snap"))?.point, p(10.0, 10.0));
+        assert_eq!(result.ok_or_else(|| "missing snap")?.point, p(10.0, 10.0));
         assert!(snap_point(p(10.5, 9.8), &[], &config(0.2, SnapMode::Grid)?)?.is_none());
         Ok(())
     }
 
     #[test]
-    fn endpoint_snap_supports_points_segments_rectangles_and_polylines() -> anyhow::Result<()> {
+    fn endpoint_snap_supports_points_segments_rectangles_and_polylines() -> studio_core::Result<()> {
         let segment = Geometry2::Segment(Segment2::new(p(2.0, 3.0), p(8.0, 3.0))?);
         let polyline = Geometry2::Polyline(Polyline2::new(vec![p(1.0, 1.0), p(4.0, 1.0)])?);
         let settings = config(0.2, SnapMode::Endpoint)?;
         let result = snap_point(p(2.1, 3.0), &[segment, polyline], &settings)?;
-        assert_eq!(result.ok_or_else(|| anyhow::anyhow!("missing endpoint"))?.point, p(2.0, 3.0));
+        assert_eq!(result.ok_or_else(|| "missing endpoint")?.point, p(2.0, 3.0));
         Ok(())
     }
 
     #[test]
-    fn midpoint_snap_supports_segments_rectangles_and_polylines() -> anyhow::Result<()> {
+    fn midpoint_snap_supports_segments_rectangles_and_polylines() -> studio_core::Result<()> {
         let segment = Geometry2::Segment(Segment2::new(p(0.0, 0.0), p(4.0, 2.0))?);
         let settings = config(0.2, SnapMode::Midpoint)?;
         let result = snap_point(p(2.1, 1.0), &[segment], &settings)?;
-        assert_eq!(result.ok_or_else(|| anyhow::anyhow!("missing midpoint"))?.point, p(2.0, 1.0));
+        assert_eq!(result.ok_or_else(|| "missing midpoint")?.point, p(2.0, 1.0));
         Ok(())
     }
 
     #[test]
-    fn center_snap_supports_rectangles_and_circles() -> anyhow::Result<()> {
+    fn center_snap_supports_rectangles_and_circles() -> studio_core::Result<()> {
         let rect = Geometry2::Rectangle(Rect::new(p(0.0, 0.0), 8.0, 4.0)?);
         let circle = Geometry2::Circle(Circle::new(p(20.0, 10.0), 3.0)?);
         let settings = config(0.2, SnapMode::Center)?;
         let rect_result = snap_point(p(4.1, 2.0), &[rect], &settings)?;
         let circle_result = snap_point(p(20.1, 10.0), &[circle], &settings)?;
-        assert_eq!(rect_result.ok_or_else(|| anyhow::anyhow!("missing rectangle center"))?.point, p(4.0, 2.0));
-        assert_eq!(circle_result.ok_or_else(|| anyhow::anyhow!("missing circle center"))?.point, p(20.0, 10.0));
+        assert_eq!(rect_result.ok_or_else(|| "missing rectangle center")?.point, p(4.0, 2.0));
+        assert_eq!(circle_result.ok_or_else(|| "missing circle center")?.point, p(20.0, 10.0));
         Ok(())
     }
 
     #[test]
-    fn intersection_snap_finds_crossing_segments() -> anyhow::Result<()> {
+    fn intersection_snap_finds_crossing_segments() -> studio_core::Result<()> {
         let horizontal = Geometry2::Segment(Segment2::new(p(0.0, 5.0), p(10.0, 5.0))?);
         let vertical = Geometry2::Segment(Segment2::new(p(4.0, 0.0), p(4.0, 10.0))?);
         let settings = config(0.2, SnapMode::Intersection)?;
         let result = snap_point(p(4.1, 5.0), &[horizontal, vertical], &settings)?;
-        assert_eq!(result.ok_or_else(|| anyhow::anyhow!("missing intersection"))?.point, p(4.0, 5.0));
+        assert_eq!(result.ok_or_else(|| "missing intersection")?.point, p(4.0, 5.0));
         Ok(())
     }
 
     #[test]
-    fn intersection_snap_supports_rectangle_edges() -> anyhow::Result<()> {
+    fn intersection_snap_supports_rectangle_edges() -> studio_core::Result<()> {
         let rect = Geometry2::Rectangle(Rect::new(p(0.0, 0.0), 6.0, 6.0)?);
         let line = Geometry2::Segment(Segment2::new(p(3.0, -2.0), p(3.0, 2.0))?);
         let settings = config(0.1, SnapMode::Intersection)?;
         let result = snap_point(p(3.0, 0.1), &[rect, line], &settings)?;
-        assert_eq!(result.ok_or_else(|| anyhow::anyhow!("missing rectangle intersection"))?.point, p(3.0, 0.0));
+        assert_eq!(result.ok_or_else(|| "missing rectangle intersection")?.point, p(3.0, 0.0));
         Ok(())
     }
 
     #[test]
-    fn chooses_nearest_candidate_and_reports_distance() -> anyhow::Result<()> {
+    fn chooses_nearest_candidate_and_reports_distance() -> studio_core::Result<()> {
         let geometries = [Geometry2::Point(p(1.0, 0.0)), Geometry2::Point(p(1.5, 0.0))];
         let result = snap_point(p(1.4, 0.0), &geometries, &config(1.0, SnapMode::Endpoint)?)?;
-        let result = result.ok_or_else(|| anyhow::anyhow!("missing point snap"))?;
+        let result = result.ok_or_else(|| "missing point snap")?;
         assert_eq!(result.point, p(1.5, 0.0));
         assert!((result.distance - 0.1).abs() < 1e-12);
         Ok(())
     }
 
     #[test]
-    fn validates_settings_and_input_geometry() -> anyhow::Result<()> {
+    fn validates_settings_and_input_geometry() -> studio_core::Result<()> {
         assert!(SnapSettings::new(0.0, vec![SnapMode::Endpoint], None).is_err());
         assert!(SnapSettings::new(f64::NAN, vec![SnapMode::Endpoint], None).is_err());
         assert!(SnapSettings::new(1.0, Vec::new(), None).is_err());
