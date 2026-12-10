@@ -7,7 +7,7 @@ rust-version.workspace = true
 
 [features]
 default = []
-desktop = ["dep:dioxus", "dep:katang-style", "dep:studio-core", "dep:studio-geometry", "dep:studio-render"]
+desktop = ["dep:dioxus", "dep:katang-style", "dep:studio-core", "dep:studio-geometry", "dep:studio-render", "dep:studio-document", "dep:studio-storage", "dep:rfd"]
 
 [dependencies]
 dioxus = { workspace = true, optional = true, features = ["desktop", "launch", "macro", "html", "hooks", "signals"] }
@@ -15,6 +15,9 @@ katang-style = { workspace = true, optional = true }
 studio-core = { workspace = true, optional = true }
 studio-geometry = { path = "../../crates/studio-geometry", optional = true }
 studio-render = { path = "../../crates/studio-render", optional = true }
+studio-document = { path = "../../crates/studio-document", optional = true }
+studio-storage = { path = "../../crates/studio-storage", optional = true }
+rfd = { version = "0.15", optional = true }
 
 [lints]
 workspace = true
