@@ -8,3 +8,6 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 studio-core.workspace = true
+
+[lints]
+workspace = true
