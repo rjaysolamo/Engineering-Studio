@@ -204,6 +204,8 @@ fn validate_circle(circle: Circle) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::PI;
+
     use super::{
         circle_area, circle_circumference, distance, polyline_length, rectangle_area,
         rectangle_perimeter, segment_length, Area, AreaUnit, Length, LengthUnit,
