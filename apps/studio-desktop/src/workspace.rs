@@ -76,8 +76,11 @@ pub fn render() -> Element {
                         });
                         if let Some(path) = path {
                             let mut path = path;
-                            if path.extension().is_none() { path.set_extension("estudio"); }
-                            match save_document(&path, &document.read()) {
+                            if path.extension().and_then(|value| value.to_str()) != Some("estudio") {
+                                path.set_extension("estudio");
+                            }
+                            let snapshot = document.read().clone();
+                            match save_document(&path, &snapshot) {
                                 Ok(()) => {
                                     project_path.set(Some(path));
                                     status.set("Project saved".to_string());
@@ -108,7 +111,7 @@ pub fn render() -> Element {
                 }
                 div { style: "flex:1;" }
                 span { style: "font-size:11px;color:#7f91a9;", "MILLIMETERS" }
-                span { style: "padding:6px 10px;border:1px solid #344154;border-radius:6px;font-size:11px;color:#dce6f4;", "LOCAL PROJECT" }
+                span { style: "padding:6px 10px;border:1px solid #344154;border-radius:6px;font-size:11px;color:#dce6f4;", "ESTUDIO PROJECT" }
             }
             div {
                 style: "display:flex;flex:1;min-height:0;",
@@ -186,9 +189,9 @@ pub fn render() -> Element {
                     }
                     footer {
                         style: "height:30px;flex-shrink:0;display:flex;align-items:center;gap:18px;padding:0 14px;border-top:1px solid #263247;background:#131b28;color:#8797ad;font-size:10px;",
-                        span { "READY" }
+                        span { "{status}" }
                         span { "·" }
-                        span { "5 OBJECTS" }
+                        span { "{document_snapshot.entities().len()} OBJECTS" }
                         div { style: "flex:1;" }
                         span { "X: 0.00 mm" }
                         span { "Y: 0.00 mm" }
@@ -235,7 +238,6 @@ pub fn render() -> Element {
 }
 
 #[component]
-#[component]
 fn FileAction(label: &'static str, onclick: EventHandler<MouseEvent>) -> Element {
     rsx! {
         button {
@@ -246,6 +248,7 @@ fn FileAction(label: &'static str, onclick: EventHandler<MouseEvent>) -> Element
     }
 }
 
+#[component]
 fn ToolButton(
     label: &'static str,
     glyph: &'static str,
@@ -279,7 +282,7 @@ fn PropertyRow(label: &'static str, value: String) -> Element {
 }
 
 #[component]
-fn LayerRow(name: String, color: &'static str) -> Element {
+fn LayerRow(name: String, color: String) -> Element {
     rsx! {
         div {
             style: "display:flex;align-items:center;gap:8px;margin:10px 0;font-size:10px;color:#cbd6e5;",
