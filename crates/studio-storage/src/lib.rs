@@ -63,11 +63,7 @@ pub fn save_document(path: impl AsRef<Path>, document: &Document) -> Result<()> 
         .context("project path must include a file name")?
         .to_string_lossy();
     let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let temporary = parent.join(format!(
-        ".{name}.{}.{}.tmp",
-        std::process::id(),
-        sequence
-    ));
+    let temporary = parent.join(format!(".{name}.{}.{}.tmp", std::process::id(), sequence));
 
     let write_result = (|| -> Result<()> {
         let mut file = OpenOptions::new()
