@@ -334,8 +334,8 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
 
 #[cfg(test)]
 mod tests {
-    use anyhow::anyhow;
     use super::{snap_point, SnapMode, SnapSettings};
+    use anyhow::anyhow;
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 
     fn p(x: f64, y: f64) -> Point2 {
@@ -417,9 +417,7 @@ mod tests {
         let settings = config(0.2, SnapMode::Intersection)?;
         let result = snap_point(p(4.1, 5.0), &[horizontal, vertical], &settings)?;
         assert_eq!(
-            result
-                .ok_or_else(|| anyhow!("missing intersection"))?
-                .point,
+            result.ok_or_else(|| anyhow!("missing intersection"))?.point,
             p(4.0, 5.0)
         );
         Ok(())
