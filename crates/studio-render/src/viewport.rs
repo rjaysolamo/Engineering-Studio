@@ -124,11 +124,7 @@ pub struct Viewport {
 }
 
 impl Viewport {
-    pub fn new(
-        origin: ScreenPoint,
-        pixels_per_mm: f64,
-        y_axis: YAxisDirection,
-    ) -> Result<Self> {
+    pub fn new(origin: ScreenPoint, pixels_per_mm: f64, y_axis: YAxisDirection) -> Result<Self> {
         if !pixels_per_mm.is_finite() || pixels_per_mm <= 0.0 {
             bail!("viewport scale must be finite and positive");
         }
@@ -271,11 +267,7 @@ mod tests {
 
     #[test]
     fn rejects_non_finite_transformed_coordinates() -> anyhow::Result<()> {
-        let viewport = Viewport::new(
-            ScreenPoint::new(0.0, 0.0)?,
-            f64::MAX,
-            YAxisDirection::Down,
-        )?;
+        let viewport = Viewport::new(ScreenPoint::new(0.0, 0.0)?, f64::MAX, YAxisDirection::Down)?;
 
         assert!(viewport.transform_point(point(2.0, 0.0)?).is_err());
         Ok(())
@@ -314,10 +306,7 @@ mod tests {
             style,
         ));
         scene.add(RenderItem::new(
-            Geometry2::Polyline(Polyline2::new(vec![
-                point(0.0, 0.0)?,
-                point(2.0, 1.0)?,
-            ])?),
+            Geometry2::Polyline(Polyline2::new(vec![point(0.0, 0.0)?, point(2.0, 1.0)?])?),
             style,
         ));
 
@@ -356,11 +345,7 @@ mod tests {
             Geometry2::Point(point(0.0, 0.0)?),
             RenderStyle::new(Color::new(0.0, 0.0, 0.0, 1.0)?, None, f64::MAX)?,
         ));
-        let viewport = Viewport::new(
-            ScreenPoint::new(0.0, 0.0)?,
-            2.0,
-            YAxisDirection::Down,
-        )?;
+        let viewport = Viewport::new(ScreenPoint::new(0.0, 0.0)?, 2.0, YAxisDirection::Down)?;
 
         assert!(viewport.render_scene(&scene).is_err());
         Ok(())
