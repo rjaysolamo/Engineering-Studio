@@ -209,9 +209,9 @@ fn validate_geometry(geometry: &Geometry2) -> Result<()> {
                 || !(rect.origin.x + rect.width).is_finite()
                 || !(rect.origin.y + rect.height).is_finite()
             {
-                return Err(
-                    "rectangle dimensions and bounds must be finite and non-negative".into(),
-                );
+                return Err(anyhow!(
+                    "rectangle dimensions and bounds must be finite and non-negative"
+                ));
             }
             Ok(())
         }
