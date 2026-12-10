@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use studio_core::EngineeringDiscipline;
 use studio_document::{Document, DrawingEntity, Layer};
 use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
+use studio_history::History;
 use studio_render::{
     Color, RenderItem, RenderPrimitive, RenderScene, RenderStyle, ScreenPoint, ScreenStyle,
     Viewport, YAxisDirection,
@@ -15,19 +16,23 @@ const CANVAS_HEIGHT: usize = 800;
 pub fn render() -> Element {
     let mut active_tool = use_signal(|| "Select");
     let mut zoom = use_signal(|| 1.0_f64);
-    let mut document = use_signal(sample_document);
+    let mut history = use_signal(|| History::new(sample_document()));
+    let mut selected_entity = use_signal(|| None::<String>);
     let mut project_path = use_signal(|| None::<PathBuf>);
     let mut status = use_signal(|| "Unsaved project".to_string());
     let mut error = use_signal(String::new);
     let zoom_level = *zoom.read();
-    let document_snapshot = document.read().clone();
+    let document_snapshot = history.read().current().clone();
+    let can_undo = history.read().can_undo();
+    let can_redo = history.read().can_redo();
+    let selected_id = selected_entity.read().clone();
     let project_name = document_snapshot.name.clone();
     let project_location = project_path
         .read()
         .as_ref()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "Unsaved project".to_string());
-    let primitives = document_primitives(&document_snapshot, zoom_level);
+    let primitives = document_primitives(&document_snapshot, zoom_level, selected_id.as_deref());
 
     rsx! {
         div {
@@ -47,20 +52,22 @@ pub fn render() -> Element {
                 }
                 nav {
                     style: "display:flex;align-items:center;gap:7px;margin-left:12px;",
-                    FileAction { label: "New", onclick: move |_| {
-                        document.set(empty_document());
+                    FileAction { label: "New", disabled: None, onclick: move |_| {
+                        history.set(History::new(empty_document()));
+                        selected_entity.set(None);
                         project_path.set(None);
                         status.set("New project".to_string());
                         error.set(String::new());
                     } }
-                    FileAction { label: "Open", onclick: move |_| {
+                    FileAction { label: "Open", disabled: None, onclick: move |_| {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("Engineering Studio project", &["estudio"])
                             .pick_file()
                         {
                             match load_document(&path) {
                                 Ok(loaded) => {
-                                    document.set(loaded);
+                                    history.set(History::new(loaded));
+                                    selected_entity.set(None);
                                     project_path.set(Some(path));
                                     status.set("Project opened".to_string());
                                     error.set(String::new());
@@ -69,7 +76,21 @@ pub fn render() -> Element {
                             }
                         }
                     } }
-                    FileAction { label: "Save", onclick: move |_| {
+                    FileAction { label: "Undo", disabled: Some(!can_undo), onclick: move |_| {
+                        let mut state = history.write();
+                        if state.undo() {
+                            status.set("Undo".to_string());
+                            selected_entity.set(None);
+                        }
+                    } }
+                    FileAction { label: "Redo", disabled: Some(!can_redo), onclick: move |_| {
+                        let mut state = history.write();
+                        if state.redo() {
+                            status.set("Redo".to_string());
+                            selected_entity.set(None);
+                        }
+                    } }
+                    FileAction { label: "Save", disabled: None, onclick: move |_| {
                         let path = project_path.read().clone().or_else(|| {
                             rfd::FileDialog::new()
                                 .add_filter("Engineering Studio project", &["estudio"])
@@ -81,7 +102,7 @@ pub fn render() -> Element {
                             if path.extension().and_then(|value| value.to_str()) != Some("estudio") {
                                 path.set_extension("estudio");
                             }
-                            let snapshot = document.read().clone();
+                            let snapshot = history.read().current().clone();
                             match save_document(&path, &snapshot) {
                                 Ok(()) => {
                                     project_path.set(Some(path));
@@ -92,7 +113,7 @@ pub fn render() -> Element {
                             }
                         }
                     } }
-                    FileAction { label: "Save As", onclick: move |_| {
+                    FileAction { label: "Save As", disabled: None, onclick: move |_| {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("Engineering Studio project", &["estudio"])
                             .set_file_name("Untitled.estudio")
@@ -100,7 +121,8 @@ pub fn render() -> Element {
                         {
                             let mut path = path;
                             if path.extension().is_none() { path.set_extension("estudio"); }
-                            match save_document(&path, &document.read()) {
+                            let snapshot = history.read().current().clone();
+                            match save_document(&path, &snapshot) {
                                 Ok(()) => {
                                     project_path.set(Some(path));
                                     status.set("Project saved".to_string());
@@ -217,6 +239,39 @@ pub fn render() -> Element {
                         PropertyRow { label: "Discipline", value: format!("{:?}", document_snapshot.discipline) }
                         PropertyRow { label: "Units", value: format!("{:?}", document_snapshot.units) }
                         PropertyRow { label: "Objects", value: document_snapshot.entities().len().to_string() }
+                        PropertyRow { label: "Undo", value: if can_undo { "Available".to_string() } else { "—".to_string() } }
+                        PropertyRow { label: "Redo", value: if can_redo { "Available".to_string() } else { "—".to_string() } }
+                    }
+                    section {
+                        style: "padding:16px;border-bottom:1px solid #2a3546;",
+                        h3 { style: "margin:0 0 12px;font-size:11px;letter-spacing:1px;color:#b9c7da;", "OBJECTS" }
+                        for entity in document_snapshot.entities() {
+                            EntityRow {
+                                id: entity.id().to_string(),
+                                selected: selected_id.as_deref() == Some(entity.id()),
+                                onclick: move |_| selected_entity.set(Some(entity.id().to_string()))
+                            }
+                        }
+                        button {
+                            disabled: selected_id.is_none(),
+                            onclick: move |_| {
+                                if let Some(id) = selected_entity.read().clone() {
+                                    let mut updated = history.read().current().clone();
+                                    if updated.remove_entity(&id).is_some() {
+                                        history.with_mut(|state| state.record(updated));
+                                        selected_entity.set(None);
+                                        status.set("Entity deleted".to_string());
+                                        error.set(String::new());
+                                    }
+                                }
+                            },
+                            style: if selected_id.is_some() {
+                                "width:100%;margin-top:10px;padding:7px;border:1px solid #70404a;border-radius:5px;background:#321f29;color:#f3a5ad;font-size:10px;cursor:pointer;"
+                            } else {
+                                "width:100%;margin-top:10px;padding:7px;border:1px solid #344154;border-radius:5px;background:#151d29;color:#66758a;font-size:10px;cursor:not-allowed;"
+                            },
+                            "Delete selected"
+                        }
                     }
                     section {
                         style: "padding:16px;",
@@ -231,7 +286,7 @@ pub fn render() -> Element {
                         if !error.read().is_empty() {
                             span { style: "display:block;color:#fca5a5;line-height:1.5;", "{error}" }
                         }
-                        "ENGINEERING STUDIO  ·  M13"
+                        "ENGINEERING STUDIO  ·  M14"
                     }
                 }
             }
@@ -240,12 +295,40 @@ pub fn render() -> Element {
 }
 
 #[component]
-fn FileAction(label: &'static str, onclick: EventHandler<MouseEvent>) -> Element {
+fn FileAction(
+    label: &'static str,
+    disabled: Option<bool>,
+    onclick: EventHandler<MouseEvent>,
+) -> Element {
+    rsx! {
+        button {
+            disabled: disabled.unwrap_or(false),
+            onclick: move |event| onclick.call(event),
+            style: if disabled.unwrap_or(false) {
+                "padding:6px 9px;border:1px solid #344154;border-radius:5px;background:#151d29;color:#66758a;font-size:10px;cursor:not-allowed;"
+            } else {
+                "padding:6px 9px;border:1px solid #344154;border-radius:5px;background:#1b2635;color:#c5d2e4;font-size:10px;cursor:pointer;"
+            },
+            "{label}"
+        }
+    }
+}
+
+#[component]
+fn EntityRow(
+    id: String,
+    selected: bool,
+    onclick: EventHandler<MouseEvent>,
+) -> Element {
     rsx! {
         button {
             onclick: move |event| onclick.call(event),
-            style: "padding:6px 9px;border:1px solid #344154;border-radius:5px;background:#1b2635;color:#c5d2e4;font-size:10px;cursor:pointer;",
-            "{label}"
+            style: if selected {
+                "display:block;width:100%;margin:5px 0;padding:7px 8px;text-align:left;border:1px solid #287da3;border-radius:5px;background:#17384b;color:#6bd0ff;font-size:10px;cursor:pointer;"
+            } else {
+                "display:block;width:100%;margin:5px 0;padding:7px 8px;text-align:left;border:1px solid #344154;border-radius:5px;background:#111a27;color:#c5d2e4;font-size:10px;cursor:pointer;"
+            },
+            "{id}"
         }
     }
 }
@@ -368,13 +451,18 @@ fn layer_color(layer_id: &str) -> &'static str {
 fn document_primitives(
     document: &Document,
     zoom: f64,
+    selected_id: Option<&str>,
 ) -> studio_core::Result<Vec<RenderPrimitive>> {
     let mut scene = RenderScene::new();
     for entity in document.entities() {
-        let color = match layer_color(entity.layer_id()) {
-            "#4db6e5" => Color::new(0.30, 0.72, 0.92, 1.0)?,
-            "#d9a85b" => Color::new(0.88, 0.65, 0.32, 1.0)?,
-            _ => Color::new(0.48, 0.62, 0.76, 1.0)?,
+        let color = if selected_id == Some(entity.id()) {
+            Color::new(0.35, 0.95, 0.78, 1.0)?
+        } else {
+            match layer_color(entity.layer_id()) {
+                "#4db6e5" => Color::new(0.30, 0.72, 0.92, 1.0)?,
+                "#d9a85b" => Color::new(0.88, 0.65, 0.32, 1.0)?,
+                _ => Color::new(0.48, 0.62, 0.76, 1.0)?,
+            }
         };
         let width = if entity.layer_id() == "walls" {
             1.2
