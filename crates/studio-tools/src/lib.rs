@@ -224,7 +224,7 @@ mod tests {
         let geometries = vec![
             Geometry2::Point(point(2.0, 2.0)),
             Geometry2::Segment(Segment2::new(point(0.0, 0.0), point(10.0, 0.0))?),
-            rectangle()?,
+            Geometry2::Rectangle(Rect::new(point(100.0, 100.0), 10.0, 8.0)?),
             Geometry2::Circle(Circle::new(point(20.0, 0.0), 5.0)?),
             Geometry2::Polyline(Polyline2::new(vec![point(30.0, 0.0), point(40.0, 0.0)])?),
         ];
@@ -232,6 +232,7 @@ mod tests {
         assert_eq!(hit_test(&geometries, point(2.0, 2.0), 0.1)?, Some(0));
         assert_eq!(hit_test(&geometries, point(5.0, 0.5), 0.5)?, Some(1));
         assert_eq!(hit_test(&geometries, point(5.0, 0.0), 0.1)?, Some(1));
+        assert_eq!(hit_test(&geometries, point(105.0, 100.0), 0.1)?, Some(2));
         assert_eq!(hit_test(&geometries, point(25.0, 0.0), 0.1)?, Some(3));
         assert_eq!(hit_test(&geometries, point(35.0, 0.5), 0.5)?, Some(4));
         Ok(())
