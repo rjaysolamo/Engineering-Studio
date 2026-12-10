@@ -303,10 +303,10 @@ mod tests {
 
         for scale in [0.5, 1.0, 2.0, 8.0] {
             let viewport = viewport(scale, YAxisDirection::Down)?;
-            let pointer = ScreenPoint::new(110.0, 200.0 + 3.0 * scale)?;
+            let pointer = ScreenPoint::new(110.0, 200.0 + 3.0)?;
             assert_eq!(hit_test_screen(&geometries, pointer, viewport, 2.0)?, None);
 
-            let pointer = ScreenPoint::new(110.0, 200.0 + 1.0 * scale)?;
+            let pointer = ScreenPoint::new(110.0, 200.0 + 1.0)?;
             assert_eq!(hit_test_screen(&geometries, pointer, viewport, 2.0)?, Some(0));
         }
         Ok(())
