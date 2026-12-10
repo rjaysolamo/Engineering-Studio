@@ -296,11 +296,7 @@ mod tests {
 
     #[test]
     fn measures_polyline_length() -> anyhow::Result<()> {
-        let polyline = Polyline2::new(vec![
-            point(0.0, 0.0)?,
-            point(3.0, 0.0)?,
-            point(3.0, 4.0)?,
-        ])?;
+        let polyline = Polyline2::new(vec![point(0.0, 0.0)?, point(3.0, 0.0)?, point(3.0, 4.0)?])?;
 
         assert_eq!(polyline_length(&polyline)?.as_millimeters(), 7.0);
         Ok(())
