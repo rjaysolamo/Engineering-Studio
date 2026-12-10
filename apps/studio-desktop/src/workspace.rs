@@ -65,13 +65,13 @@ pub fn render() -> Element {
                         span { style: "font-size:10px;color:#8291a7;", "VIEW" }
                         button {
                             style: "width:27px;height:25px;border:1px solid #354257;border-radius:5px;background:#1b2635;color:#dce6f4;font-size:15px;cursor:pointer;",
-                            onclick: move |_| zoom.set((*zoom.read() / 1.2).max(0.25)),
+                            onclick: move |_| { let current = *zoom.read(); zoom.set((current / 1.2).max(0.25)); },
                             "−"
                         }
                         span { style: "min-width:42px;text-align:center;font-size:11px;color:#dce6f4;", "{zoom_level * 100.0:.0}%"}
                         button {
                             style: "width:27px;height:25px;border:1px solid #354257;border-radius:5px;background:#1b2635;color:#dce6f4;font-size:15px;cursor:pointer;",
-                            onclick: move |_| zoom.set((*zoom.read() * 1.2).min(8.0)),
+                            onclick: move |_| { let current = *zoom.read(); zoom.set((current * 1.2).min(8.0)); },
                             "+"
                         }
                         button {
