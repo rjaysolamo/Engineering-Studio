@@ -352,7 +352,10 @@ mod tests {
     fn grid_snap_respects_world_tolerance() -> studio_core::Result<()> {
         let settings = config(1.0, SnapMode::Grid)?;
         let result = snap_point(p(10.4, 9.8), &[], &settings)?;
-        assert_eq!(result.ok_or_else(|| "missing snap".to_owned())?.point, p(10.0, 10.0));
+        assert_eq!(
+            result.ok_or_else(|| "missing snap".to_owned())?.point,
+            p(10.0, 10.0)
+        );
         assert!(snap_point(p(10.5, 9.8), &[], &config(0.2, SnapMode::Grid)?)?.is_none());
         Ok(())
     }
@@ -364,7 +367,10 @@ mod tests {
         let polyline = Geometry2::Polyline(Polyline2::new(vec![p(1.0, 1.0), p(4.0, 1.0)])?);
         let settings = config(0.2, SnapMode::Endpoint)?;
         let result = snap_point(p(2.1, 3.0), &[segment, polyline], &settings)?;
-        assert_eq!(result.ok_or_else(|| "missing endpoint".to_owned())?.point, p(2.0, 3.0));
+        assert_eq!(
+            result.ok_or_else(|| "missing endpoint".to_owned())?.point,
+            p(2.0, 3.0)
+        );
         Ok(())
     }
 
@@ -373,7 +379,10 @@ mod tests {
         let segment = Geometry2::Segment(Segment2::new(p(0.0, 0.0), p(4.0, 2.0))?);
         let settings = config(0.2, SnapMode::Midpoint)?;
         let result = snap_point(p(2.1, 1.0), &[segment], &settings)?;
-        assert_eq!(result.ok_or_else(|| "missing midpoint".to_owned())?.point, p(2.0, 1.0));
+        assert_eq!(
+            result.ok_or_else(|| "missing midpoint".to_owned())?.point,
+            p(2.0, 1.0)
+        );
         Ok(())
     }
 
@@ -385,11 +394,15 @@ mod tests {
         let rect_result = snap_point(p(4.1, 2.0), &[rect], &settings)?;
         let circle_result = snap_point(p(20.1, 10.0), &[circle], &settings)?;
         assert_eq!(
-            rect_result.ok_or_else(|| "missing rectangle center".to_owned())?.point,
+            rect_result
+                .ok_or_else(|| "missing rectangle center".to_owned())?
+                .point,
             p(4.0, 2.0)
         );
         assert_eq!(
-            circle_result.ok_or_else(|| "missing circle center".to_owned())?.point,
+            circle_result
+                .ok_or_else(|| "missing circle center".to_owned())?
+                .point,
             p(20.0, 10.0)
         );
         Ok(())
@@ -402,7 +415,9 @@ mod tests {
         let settings = config(0.2, SnapMode::Intersection)?;
         let result = snap_point(p(4.1, 5.0), &[horizontal, vertical], &settings)?;
         assert_eq!(
-            result.ok_or_else(|| "missing intersection".to_owned())?.point,
+            result
+                .ok_or_else(|| "missing intersection".to_owned())?
+                .point,
             p(4.0, 5.0)
         );
         Ok(())
