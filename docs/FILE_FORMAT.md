@@ -2,25 +2,26 @@
 
 ## Extension
 
-The native project extension is .estudio.
+The native project extension is `.estudio`.
 
-## Initial format direction
+## Version 1
 
-The first format version will be a versioned project package containing a document manifest and embedded assets. The manifest records:
+Version 1 is a UTF-8 JSON document envelope with two top-level fields:
 
-- Format version and project metadata.
-- Unit system.
-- Drawing objects and geometry.
-- Layers and visibility.
-- Discipline-specific object properties.
-- Symbol and asset references.
+- `format_version`: the integer format version, currently `1`.
+- `document`: the serialized Engineering Studio document, including project metadata, unit system, discipline, layers, and drawing entities with geometry.
 
-## Compatibility rules
+The storage API provides validated `encode_document` and `decode_document` functions, plus filesystem `save_document` and `load_document` functions.
 
-- Validate the format version before loading.
-- Reject malformed, non-finite, or unsupported geometry.
-- Preserve unknown optional metadata where practical.
-- Do not silently discard data during save or migration.
-- Add migration tests whenever the format changes.
+## Validation and compatibility
 
-This describes the intended contract. Serialization and package handling will be implemented with the storage milestone.
+- Loading rejects missing or unsupported format versions.
+- Loading validates document IDs and names, unique layer and entity IDs, entity layer references, and all geometry dimensions and coordinates.
+- Saving validates the document before writing.
+- Files are written to a temporary sibling file and then renamed into place to avoid truncating an existing project when writing fails.
+- Future format changes must increment the format version and include migration or compatibility tests.
+- Unknown optional metadata is not currently preserved; version 1 rejects document fields that cannot be deserialized into the current model.
+
+## Scope
+
+Version 1 stores document data only. Embedded assets, external references, discipline-specific extensions, and migration tooling are future format work.

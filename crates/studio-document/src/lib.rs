@@ -1,14 +1,15 @@
+use serde::{Deserialize, Serialize};
 use studio_core::{EngineeringDiscipline, Result};
 use studio_geometry::Geometry2;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum UnitSystem {
     #[default]
     Metric,
     Imperial,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Layer {
     pub id: String,
     pub name: String,
@@ -35,7 +36,7 @@ impl Layer {
 }
 
 /// A validated geometry item owned by a document layer.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DrawingEntity {
     id: String,
     layer_id: String,
@@ -75,7 +76,7 @@ impl DrawingEntity {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Document {
     pub id: String,
     pub name: String,
@@ -152,6 +153,43 @@ impl Document {
     pub fn remove_entity(&mut self, id: &str) -> Option<DrawingEntity> {
         let index = self.entities.iter().position(|entity| entity.id == id)?;
         Some(self.entities.remove(index))
+    }
+
+    /// Validates document metadata, layer ownership, identifiers, and geometry.
+    pub fn validate(&self) -> Result<()> {
+        if self.id.trim().is_empty() || self.name.trim().is_empty() {
+            anyhow::bail!("document ID and name must not be empty");
+        }
+
+        for (index, layer) in self.layers.iter().enumerate() {
+            if layer.id.trim().is_empty() || layer.name.trim().is_empty() {
+                anyhow::bail!("layer ID and name must not be empty");
+            }
+            if self.layers[..index]
+                .iter()
+                .any(|existing| existing.id == layer.id)
+            {
+                anyhow::bail!("layer ID must be unique within a document");
+            }
+        }
+
+        for (index, entity) in self.entities.iter().enumerate() {
+            if entity.id.trim().is_empty() || entity.layer_id.trim().is_empty() {
+                anyhow::bail!("entity ID and layer ID must not be empty");
+            }
+            if self.entities[..index]
+                .iter()
+                .any(|existing| existing.id == entity.id)
+            {
+                anyhow::bail!("entity ID must be unique within a document");
+            }
+            if self.layer(&entity.layer_id).is_none() {
+                anyhow::bail!("entity layer must exist in the document");
+            }
+            entity.geometry.validate()?;
+        }
+
+        Ok(())
     }
 }
 
