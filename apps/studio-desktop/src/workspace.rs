@@ -164,7 +164,12 @@ pub fn render() -> Element {
 }
 
 #[component]
-fn ToolButton(label: &'static str, glyph: &'static str, active: bool, onclick: EventHandler<MouseEvent>) -> Element {
+fn ToolButton(
+    label: &'static str,
+    glyph: &'static str,
+    active: bool,
+    onclick: EventHandler<MouseEvent>,
+) -> Element {
     rsx! {
         button {
             title: label,
@@ -218,11 +223,17 @@ fn sample_primitives(zoom: f64) -> studio_core::Result<Vec<RenderPrimitive>> {
         wall,
     ));
     scene.add(RenderItem::new(
-        Geometry2::Segment(Segment2::new(Point2::new(0.0, -110.0)?, Point2::new(0.0, 110.0)?)?),
+        Geometry2::Segment(Segment2::new(
+            Point2::new(0.0, -110.0)?,
+            Point2::new(0.0, 110.0)?,
+        )?),
         wall,
     ));
     scene.add(RenderItem::new(
-        Geometry2::Segment(Segment2::new(Point2::new(-180.0, 0.0)?, Point2::new(-35.0, 0.0)?)?),
+        Geometry2::Segment(Segment2::new(
+            Point2::new(-180.0, 0.0)?,
+            Point2::new(-35.0, 0.0)?,
+        )?),
         detail,
     ));
     scene.add(RenderItem::new(
@@ -271,7 +282,12 @@ fn render_primitive(primitive: &RenderPrimitive) -> Element {
                 stroke_linecap: "round"
             }
         },
-        RenderPrimitive::Rectangle { origin, width, height, style } => rsx! {
+        RenderPrimitive::Rectangle {
+            origin,
+            width,
+            height,
+            style,
+        } => rsx! {
             rect {
                 x: origin.x(),
                 y: origin.y(),
@@ -282,7 +298,11 @@ fn render_primitive(primitive: &RenderPrimitive) -> Element {
                 fill: style.fill().map(color_css).unwrap_or_else(|| "none".to_string())
             }
         },
-        RenderPrimitive::Circle { center, radius, style } => rsx! {
+        RenderPrimitive::Circle {
+            center,
+            radius,
+            style,
+        } => rsx! {
             circle {
                 cx: center.x(),
                 cy: center.y(),
