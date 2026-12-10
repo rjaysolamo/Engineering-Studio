@@ -97,6 +97,145 @@ pub fn hit_test_screen(
     hit_test(geometries, world_point, world_tolerance)
 }
 
+/// Determines whether marquee selection requires full containment or any overlap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionMode {
+    /// Select only geometries fully contained by the marquee.
+    Window,
+    /// Select geometries that touch or cross the marquee.
+    Crossing,
+}
+
+/// Selects geometry indices inside a world-space rectangular marquee.
+///
+/// The two corners may be supplied in either order. Boundary contact counts
+/// as a match in both modes. Results retain the input geometry order.
+pub fn select_in_rectangle(
+    geometries: &[Geometry2],
+    first_corner: Point2,
+    opposite_corner: Point2,
+    mode: SelectionMode,
+) -> Result<Vec<usize>> {
+    first_corner.validate()?;
+    opposite_corner.validate()?;
+    let min_x = first_corner.x.min(opposite_corner.x);
+    let min_y = first_corner.y.min(opposite_corner.y);
+    let width = first_corner.x.max(opposite_corner.x) - min_x;
+    let height = first_corner.y.max(opposite_corner.y) - min_y;
+    if width <= 0.0 || height <= 0.0 {
+        bail!("selection rectangle must have positive width and height");
+    }
+    let selection = Rect::new(Point2::new(min_x, min_y)?, width, height)?;
+    let mut selected = Vec::new();
+
+    for (index, geometry) in geometries.iter().enumerate() {
+        geometry.validate()?;
+        let matches = match mode {
+            SelectionMode::Window => geometry_inside_rect(geometry, selection),
+            SelectionMode::Crossing => geometry_intersects_rect(geometry, selection),
+        };
+        if matches {
+            selected.push(index);
+        }
+    }
+
+    Ok(selected)
+}
+
+fn rect_contains_point(rect: Rect, point: Point2) -> bool {
+    point.x >= rect.origin.x
+        && point.x <= rect.origin.x + rect.width
+        && point.y >= rect.origin.y
+        && point.y <= rect.origin.y + rect.height
+}
+
+fn rects_intersect(first: Rect, second: Rect) -> bool {
+    first.origin.x <= second.origin.x + second.width
+        && first.origin.x + first.width >= second.origin.x
+        && first.origin.y <= second.origin.y + second.height
+        && first.origin.y + first.height >= second.origin.y
+}
+
+fn rect_corners(rect: Rect) -> [Point2; 4] {
+    [
+        rect.origin,
+        Point2 { x: rect.origin.x + rect.width, y: rect.origin.y },
+        Point2 { x: rect.origin.x + rect.width, y: rect.origin.y + rect.height },
+        Point2 { x: rect.origin.x, y: rect.origin.y + rect.height },
+    ]
+}
+
+fn geometry_inside_rect(geometry: &Geometry2, rect: Rect) -> bool {
+    match geometry {
+        Geometry2::Point(point) => rect_contains_point(rect, *point),
+        Geometry2::Segment(segment) => {
+            rect_contains_point(rect, segment.start) && rect_contains_point(rect, segment.end)
+        }
+        Geometry2::Rectangle(rectangle) => rect_corners(*rectangle)
+            .into_iter()
+            .all(|point| rect_contains_point(rect, point)),
+        Geometry2::Circle(circle) => {
+            circle.center.x - circle.radius >= rect.origin.x
+                && circle.center.x + circle.radius <= rect.origin.x + rect.width
+                && circle.center.y - circle.radius >= rect.origin.y
+                && circle.center.y + circle.radius <= rect.origin.y + rect.height
+        }
+        Geometry2::Polyline(polyline) => polyline
+            .points
+            .iter()
+            .all(|point| rect_contains_point(rect, *point)),
+    }
+}
+
+fn geometry_intersects_rect(geometry: &Geometry2, rect: Rect) -> bool {
+    match geometry {
+        Geometry2::Point(point) => rect_contains_point(rect, *point),
+        Geometry2::Segment(segment) => segment_intersects_rect(segment.start, segment.end, rect),
+        Geometry2::Rectangle(rectangle) => rects_intersect(*rectangle, rect),
+        Geometry2::Circle(circle) => {
+            let closest_x = circle.center.x.clamp(rect.origin.x, rect.origin.x + rect.width);
+            let closest_y = circle.center.y.clamp(rect.origin.y, rect.origin.y + rect.height);
+            (circle.center.x - closest_x).hypot(circle.center.y - closest_y) <= circle.radius
+        }
+        Geometry2::Polyline(polyline) => polyline
+            .points
+            .windows(2)
+            .any(|pair| segment_intersects_rect(pair[0], pair[1], rect)),
+    }
+}
+
+fn segment_intersects_rect(start: Point2, end: Point2, rect: Rect) -> bool {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let mut minimum = 0.0_f64;
+    let mut maximum = 1.0_f64;
+    let bounds = [
+        (-dx, start.x - rect.origin.x),
+        (dx, rect.origin.x + rect.width - start.x),
+        (-dy, start.y - rect.origin.y),
+        (dy, rect.origin.y + rect.height - start.y),
+    ];
+
+    for (p, q) in bounds {
+        if p == 0.0 {
+            if q < 0.0 {
+                return false;
+            }
+            continue;
+        }
+        let ratio = q / p;
+        if p < 0.0 {
+            minimum = minimum.max(ratio);
+        } else {
+            maximum = maximum.min(ratio);
+        }
+        if minimum > maximum {
+            return false;
+        }
+    }
+    true
+}
+
 fn distance_to_geometry(point: Point2, geometry: &Geometry2) -> f64 {
     match geometry {
         Geometry2::Point(target) => point_distance(point, *target),
