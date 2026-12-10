@@ -2,15 +2,12 @@
 use dioxus::prelude::*;
 
 #[cfg(feature = "desktop")]
+mod workspace;
+
+#[cfg(feature = "desktop")]
 fn app() -> Element {
     let _theme = katang_style::Theme::dark();
-
-    rsx! {
-        main {
-            h1 { "Engineering Studio" }
-            p { "Precision drafting for Architecture, Civil, and Electrical Engineering." }
-        }
-    }
+    workspace::render()
 }
 
 #[cfg(feature = "desktop")]
