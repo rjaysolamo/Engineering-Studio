@@ -1,4 +1,4 @@
-//! Platform-independent creation tools for 2D drawing geometry.
+//! Platform-independent creation and selection tools for 2D drawing geometry.
 
 use anyhow::bail;
 use studio_core::Result;
@@ -51,13 +51,106 @@ pub fn create_polyline(points: Vec<Point2>) -> Result<Geometry2> {
     Ok(Geometry2::Polyline(Polyline2::new(points)?))
 }
 
+/// Returns the index of the nearest geometry within a world-space tolerance.
+///
+/// Geometry is evaluated in input order. When distances are equal, the later
+/// item wins, matching the usual drafting convention that later items render
+/// above earlier ones. Tolerance is measured in the document's model units.
+pub fn hit_test(geometries: &[Geometry2], point: Point2, tolerance: f64) -> Result<Option<usize>> {
+    point.validate()?;
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        bail!("hit-test tolerance must be finite and non-negative");
+    }
+
+    let mut nearest = None;
+    let mut nearest_distance = tolerance;
+
+    for (index, geometry) in geometries.iter().enumerate() {
+        geometry.validate()?;
+        let distance = distance_to_geometry(point, geometry);
+        if distance.is_finite() && distance <= nearest_distance {
+            nearest = Some(index);
+            nearest_distance = distance;
+        }
+    }
+
+    Ok(nearest)
+}
+
+fn distance_to_geometry(point: Point2, geometry: &Geometry2) -> f64 {
+    match geometry {
+        Geometry2::Point(target) => point_distance(point, *target),
+        Geometry2::Segment(segment) => point_segment_distance(point, segment.start, segment.end),
+        Geometry2::Rectangle(rectangle) => {
+            let first = rectangle.origin;
+            let second = Point2 {
+                x: first.x + rectangle.width,
+                y: first.y,
+            };
+            let third = Point2 {
+                x: first.x + rectangle.width,
+                y: first.y + rectangle.height,
+            };
+            let fourth = Point2 {
+                x: first.x,
+                y: first.y + rectangle.height,
+            };
+            [
+                point_segment_distance(point, first, second),
+                point_segment_distance(point, second, third),
+                point_segment_distance(point, third, fourth),
+                point_segment_distance(point, fourth, first),
+            ]
+            .into_iter()
+            .fold(f64::INFINITY, f64::min)
+        }
+        Geometry2::Circle(circle) => (point_distance(point, circle.center) - circle.radius).abs(),
+        Geometry2::Polyline(polyline) => polyline
+            .points
+            .windows(2)
+            .map(|pair| point_segment_distance(point, pair[0], pair[1]))
+            .fold(f64::INFINITY, f64::min),
+    }
+}
+
+fn point_distance(first: Point2, second: Point2) -> f64 {
+    (first.x - second.x).hypot(first.y - second.y)
+}
+
+fn point_segment_distance(point: Point2, start: Point2, end: Point2) -> f64 {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let length = dx.hypot(dy);
+    if !length.is_finite() {
+        return f64::INFINITY;
+    }
+    if length == 0.0 {
+        return point_distance(point, start);
+    }
+
+    let unit_x = dx / length;
+    let unit_y = dy / length;
+    let offset_x = point.x - start.x;
+    let offset_y = point.y - start.y;
+    let projection = (offset_x * unit_x + offset_y * unit_y).clamp(0.0, length);
+    let closest = Point2 {
+        x: start.x + projection * unit_x,
+        y: start.y + projection * unit_y,
+    };
+    point_distance(point, closest)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{create_circle, create_line, create_polyline, create_rectangle};
-    use studio_geometry::{Geometry2, Point2};
+    use super::{create_circle, create_line, create_polyline, create_rectangle, hit_test};
+    use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 
     fn point(x: f64, y: f64) -> Point2 {
         Point2 { x, y }
+    }
+
+    fn rectangle() -> anyhow::Result<Geometry2> {
+        Ok(Geometry2::Rectangle(Rect::new(point(0.0, 0.0), 10.0, 8.0)?))
     }
 
     #[test]
@@ -82,7 +175,7 @@ mod tests {
         assert_eq!(forward, reverse);
         assert_eq!(
             forward,
-            Geometry2::Rectangle(studio_geometry::Rect::new(point(1.0, 2.0), 4.0, 6.0)?)
+            Geometry2::Rectangle(Rect::new(point(1.0, 2.0), 4.0, 6.0)?)
         );
         Ok(())
     }
@@ -99,7 +192,7 @@ mod tests {
 
         assert_eq!(
             geometry,
-            Geometry2::Circle(studio_geometry::Circle::new(point(2.0, 3.0), 5.0)?)
+            Geometry2::Circle(Circle::new(point(2.0, 3.0), 5.0)?)
         );
         Ok(())
     }
@@ -124,5 +217,63 @@ mod tests {
         assert!(create_polyline(vec![point(0.0, 0.0)]).is_err());
         assert!(create_polyline(vec![point(0.0, 0.0), point(0.0, 0.0)]).is_err());
         assert!(create_polyline(vec![point(0.0, 0.0), point(f64::INFINITY, 1.0)]).is_err());
+    }
+
+    #[test]
+    fn hit_tests_each_geometry_type() -> anyhow::Result<()> {
+        let geometries = vec![
+            Geometry2::Point(point(2.0, 2.0)),
+            Geometry2::Segment(Segment2::new(point(0.0, 0.0), point(10.0, 0.0))?),
+            Geometry2::Rectangle(Rect::new(point(100.0, 100.0), 10.0, 8.0)?),
+            Geometry2::Circle(Circle::new(point(20.0, 0.0), 5.0)?),
+            Geometry2::Polyline(Polyline2::new(vec![point(30.0, 0.0), point(40.0, 0.0)])?),
+        ];
+
+        assert_eq!(hit_test(&geometries, point(2.0, 2.0), 0.1)?, Some(0));
+        assert_eq!(hit_test(&geometries, point(5.0, 0.5), 0.5)?, Some(1));
+        assert_eq!(hit_test(&geometries, point(5.0, 0.0), 0.1)?, Some(1));
+        assert_eq!(hit_test(&geometries, point(105.0, 100.0), 0.1)?, Some(2));
+        assert_eq!(hit_test(&geometries, point(25.0, 0.0), 0.1)?, Some(3));
+        assert_eq!(hit_test(&geometries, point(35.0, 0.5), 0.5)?, Some(4));
+        Ok(())
+    }
+
+    #[test]
+    fn chooses_nearest_geometry_and_latest_on_ties() -> anyhow::Result<()> {
+        let geometries = vec![
+            Geometry2::Point(point(0.0, 0.0)),
+            Geometry2::Point(point(2.0, 0.0)),
+            Geometry2::Point(point(0.0, 0.0)),
+        ];
+
+        assert_eq!(hit_test(&geometries, point(1.8, 0.0), 2.0)?, Some(1));
+        assert_eq!(hit_test(&geometries, point(0.0, 0.0), 0.0)?, Some(2));
+        Ok(())
+    }
+
+    #[test]
+    fn respects_tolerance_and_empty_input() -> anyhow::Result<()> {
+        let geometries = vec![Geometry2::Point(point(1.0, 1.0))];
+
+        assert_eq!(hit_test(&geometries, point(1.0, 2.0), 1.0)?, Some(0));
+        assert_eq!(hit_test(&geometries, point(1.0, 2.01), 1.0)?, None);
+        assert_eq!(hit_test(&[], point(0.0, 0.0), 1.0)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_invalid_query_and_tolerance() {
+        assert!(hit_test(&[], point(f64::NAN, 0.0), 1.0).is_err());
+        assert!(hit_test(&[], point(0.0, 0.0), -1.0).is_err());
+        assert!(hit_test(&[], point(0.0, 0.0), f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn rectangle_hit_testing_targets_the_outline() -> anyhow::Result<()> {
+        let geometries = vec![rectangle()?];
+
+        assert_eq!(hit_test(&geometries, point(5.0, 4.0), 0.1)?, None);
+        assert_eq!(hit_test(&geometries, point(5.0, 0.0), 0.1)?, Some(0));
+        Ok(())
     }
 }
