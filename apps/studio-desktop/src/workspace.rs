@@ -317,11 +317,7 @@ fn FileAction(
 }
 
 #[component]
-fn EntityRow(
-    id: String,
-    selected: bool,
-    onclick: EventHandler<MouseEvent>,
-) -> Element {
+fn EntityRow(id: String, selected: bool, onclick: EventHandler<MouseEvent>) -> Element {
     rsx! {
         button {
             onclick: move |event| onclick.call(event),
