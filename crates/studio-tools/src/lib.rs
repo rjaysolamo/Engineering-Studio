@@ -159,9 +159,18 @@ fn rects_intersect(first: Rect, second: Rect) -> bool {
 fn rect_corners(rect: Rect) -> [Point2; 4] {
     [
         rect.origin,
-        Point2 { x: rect.origin.x + rect.width, y: rect.origin.y },
-        Point2 { x: rect.origin.x + rect.width, y: rect.origin.y + rect.height },
-        Point2 { x: rect.origin.x, y: rect.origin.y + rect.height },
+        Point2 {
+            x: rect.origin.x + rect.width,
+            y: rect.origin.y,
+        },
+        Point2 {
+            x: rect.origin.x + rect.width,
+            y: rect.origin.y + rect.height,
+        },
+        Point2 {
+            x: rect.origin.x,
+            y: rect.origin.y + rect.height,
+        },
     ]
 }
 
@@ -193,8 +202,14 @@ fn geometry_intersects_rect(geometry: &Geometry2, rect: Rect) -> bool {
         Geometry2::Segment(segment) => segment_intersects_rect(segment.start, segment.end, rect),
         Geometry2::Rectangle(rectangle) => rects_intersect(*rectangle, rect),
         Geometry2::Circle(circle) => {
-            let closest_x = circle.center.x.clamp(rect.origin.x, rect.origin.x + rect.width);
-            let closest_y = circle.center.y.clamp(rect.origin.y, rect.origin.y + rect.height);
+            let closest_x = circle
+                .center
+                .x
+                .clamp(rect.origin.x, rect.origin.x + rect.width);
+            let closest_y = circle
+                .center
+                .y
+                .clamp(rect.origin.y, rect.origin.y + rect.height);
             (circle.center.x - closest_x).hypot(circle.center.y - closest_y) <= circle.radius
         }
         Geometry2::Polyline(polyline) => polyline
@@ -503,11 +518,21 @@ mod tests {
         ];
 
         assert_eq!(
-            select_in_rectangle(&geometries, point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Window)?,
+            select_in_rectangle(
+                &geometries,
+                point(0.0, 0.0),
+                point(10.0, 10.0),
+                SelectionMode::Window
+            )?,
             vec![0, 2, 4]
         );
         assert_eq!(
-            select_in_rectangle(&geometries, point(10.0, 10.0), point(0.0, 0.0), SelectionMode::Crossing)?,
+            select_in_rectangle(
+                &geometries,
+                point(10.0, 10.0),
+                point(0.0, 0.0),
+                SelectionMode::Crossing
+            )?,
             vec![0, 1, 2, 3, 4]
         );
         Ok(())
@@ -522,7 +547,12 @@ mod tests {
         ];
 
         assert_eq!(
-            select_in_rectangle(&geometries, point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Crossing)?,
+            select_in_rectangle(
+                &geometries,
+                point(0.0, 0.0),
+                point(10.0, 10.0),
+                SelectionMode::Crossing
+            )?,
             vec![0, 1]
         );
         Ok(())
@@ -530,10 +560,33 @@ mod tests {
 
     #[test]
     fn marquee_selection_rejects_invalid_rectangles_and_geometry() {
-        assert!(select_in_rectangle(&[], point(0.0, 0.0), point(0.0, 10.0), SelectionMode::Window).is_err());
-        assert!(select_in_rectangle(&[], point(0.0, 0.0), point(f64::INFINITY, 10.0), SelectionMode::Window).is_err());
-        assert!(select_in_rectangle(&[Geometry2::Point(point(f64::NAN, 0.0))], point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Crossing).is_err());
-        assert!(select_in_rectangle(&[], point(0.0, -f64::MAX), point(10.0, f64::MAX), SelectionMode::Crossing).is_err());
+        assert!(select_in_rectangle(
+            &[],
+            point(0.0, 0.0),
+            point(0.0, 10.0),
+            SelectionMode::Window
+        )
+        .is_err());
+        assert!(select_in_rectangle(
+            &[],
+            point(0.0, 0.0),
+            point(f64::INFINITY, 10.0),
+            SelectionMode::Window
+        )
+        .is_err());
+        assert!(select_in_rectangle(
+            &[Geometry2::Point(point(f64::NAN, 0.0))],
+            point(0.0, 0.0),
+            point(10.0, 10.0),
+            SelectionMode::Crossing
+        )
+        .is_err());
+        assert!(select_in_rectangle(
+            &[],
+            point(0.0, -f64::MAX),
+            point(10.0, f64::MAX),
+            SelectionMode::Crossing
+        )
+        .is_err());
     }
-
 }
