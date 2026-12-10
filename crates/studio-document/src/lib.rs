@@ -125,7 +125,11 @@ impl Document {
     }
 
     pub fn add_entity(&mut self, entity: DrawingEntity) -> Result<()> {
-        if self.entities.iter().any(|existing| existing.id == entity.id) {
+        if self
+            .entities
+            .iter()
+            .any(|existing| existing.id == entity.id)
+        {
             anyhow::bail!("entity ID must be unique within a document");
         }
 
@@ -240,7 +244,10 @@ mod tests {
         document.add_entity(entity.clone())?;
 
         assert_eq!(document.entities(), &[entity]);
-        assert_eq!(document.entity("wall-1").map(DrawingEntity::layer_id), Some("walls"));
+        assert_eq!(
+            document.entity("wall-1").map(DrawingEntity::layer_id),
+            Some("walls")
+        );
         Ok(())
     }
 
@@ -291,7 +298,9 @@ mod tests {
 
         assert!(document.entity("wall-1").is_some());
         assert_eq!(
-            document.remove_entity("wall-1").map(|item| item.id().to_owned()),
+            document
+                .remove_entity("wall-1")
+                .map(|item| item.id().to_owned()),
             Some("wall-1".into())
         );
         assert!(document.entity("wall-1").is_none());
