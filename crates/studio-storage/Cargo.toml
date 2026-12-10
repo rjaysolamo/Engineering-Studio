@@ -5,9 +5,5 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-[dependencies]
-studio-core.workspace = true
-studio-document = { path = "../studio-document" }
-
 [lints]
 workspace = true
