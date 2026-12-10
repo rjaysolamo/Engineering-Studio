@@ -249,7 +249,7 @@ pub fn render() -> Element {
                             EntityRow {
                                 id: entity.id().to_string(),
                                 selected: selected_id.as_deref() == Some(entity.id()),
-                                onclick: move |_| selected_entity.set(Some(entity.id().to_string()))
+                                on_select: move |id| selected_entity.set(Some(id))
                             }
                         }
                         button {
@@ -317,10 +317,10 @@ fn FileAction(
 }
 
 #[component]
-fn EntityRow(id: String, selected: bool, onclick: EventHandler<MouseEvent>) -> Element {
+fn EntityRow(id: String, selected: bool, on_select: EventHandler<String>) -> Element {
     rsx! {
         button {
-            onclick: move |event| onclick.call(event),
+            onclick: move |_| on_select.call(id.clone()),
             style: if selected {
                 "display:block;width:100%;margin:5px 0;padding:7px 8px;text-align:left;border:1px solid #287da3;border-radius:5px;background:#17384b;color:#6bd0ff;font-size:10px;cursor:pointer;"
             } else {
