@@ -154,6 +154,13 @@ impl Viewport {
         ScreenPoint::new(x, y)
     }
 
+    /// Maps a screen-space pixel position back into world-space millimeters.
+    pub fn inverse_transform_point(self, point: ScreenPoint) -> Result<Point2> {
+        let x = (point.x - self.origin.x) / self.pixels_per_mm;
+        let y = (point.y - self.origin.y) / (self.pixels_per_mm * self.y_axis.factor());
+        Point2::new(x, y)
+    }
+
     pub fn render_scene(self, scene: &RenderScene) -> Result<Vec<RenderPrimitive>> {
         scene
             .items()
@@ -251,6 +258,45 @@ mod tests {
         let screen = viewport(YAxisDirection::Up)?.transform_point(point(3.0, 4.0)?)?;
 
         assert_eq!(screen, ScreenPoint::new(106.0, 192.0)?);
+        Ok(())
+    }
+
+    #[test]
+    fn inverse_transforms_world_points_with_downward_y() -> anyhow::Result<()> {
+        let screen = ScreenPoint::new(106.0, 208.0)?;
+        let world = viewport(YAxisDirection::Down)?.inverse_transform_point(screen)?;
+
+        assert_eq!(world, point(3.0, 4.0)?);
+        Ok(())
+    }
+
+    #[test]
+    fn inverse_transforms_world_points_with_upward_y() -> anyhow::Result<()> {
+        let screen = ScreenPoint::new(106.0, 192.0)?;
+        let world = viewport(YAxisDirection::Up)?.inverse_transform_point(screen)?;
+
+        assert_eq!(world, point(3.0, 4.0)?);
+        Ok(())
+    }
+
+    #[test]
+    fn world_screen_transform_round_trips() -> anyhow::Result<()> {
+        for direction in [YAxisDirection::Down, YAxisDirection::Up] {
+            let viewport = viewport(direction)?;
+            let world = point(-12.5, 87.25)?;
+            let screen = viewport.transform_point(world)?;
+
+            assert_eq!(viewport.inverse_transform_point(screen)?, world);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_inverse_transform_overflow() -> anyhow::Result<()> {
+        let viewport = viewport(YAxisDirection::Down)?;
+        let screen = ScreenPoint::new(f64::MAX, f64::MAX)?;
+
+        assert!(viewport.inverse_transform_point(screen).is_err());
         Ok(())
     }
 
