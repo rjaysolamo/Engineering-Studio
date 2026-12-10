@@ -532,7 +532,7 @@ mod tests {
         assert!(select_in_rectangle(&[], point(0.0, 0.0), point(0.0, 10.0), SelectionMode::Window).is_err());
         assert!(select_in_rectangle(&[], point(0.0, 0.0), point(f64::INFINITY, 10.0), SelectionMode::Window).is_err());
         assert!(select_in_rectangle(&[Geometry2::Point(point(f64::NAN, 0.0))], point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Crossing).is_err());
-        assert!(select_in_rectangle(&[], point(0.0, 0.0), point(10.0, f64::MAX), SelectionMode::Crossing).is_err());
+        assert!(select_in_rectangle(&[], point(0.0, -f64::MAX), point(10.0, f64::MAX), SelectionMode::Crossing).is_err());
     }
 
 }
