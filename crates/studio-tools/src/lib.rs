@@ -308,7 +308,10 @@ mod tests {
             assert_eq!(hit_test_screen(&geometries, pointer, viewport, 2.0)?, None);
 
             let pointer = ScreenPoint::new(110.0, 200.0 + 1.0)?;
-            assert_eq!(hit_test_screen(&geometries, pointer, viewport, 2.0)?, Some(0));
+            assert_eq!(
+                hit_test_screen(&geometries, pointer, viewport, 2.0)?,
+                Some(0)
+            );
         }
         Ok(())
     }
@@ -320,7 +323,10 @@ mod tests {
         for direction in [YAxisDirection::Down, YAxisDirection::Up] {
             let viewport = viewport(2.0, direction)?;
             let pointer = viewport.transform_point(point(5.0, 4.0))?;
-            assert_eq!(hit_test_screen(&geometries, pointer, viewport, 0.0)?, Some(0));
+            assert_eq!(
+                hit_test_screen(&geometries, pointer, viewport, 0.0)?,
+                Some(0)
+            );
         }
         Ok(())
     }
