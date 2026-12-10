@@ -25,7 +25,7 @@ impl Point2 {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Segment2 {
     pub start: Point2,
     pub end: Point2,
@@ -40,7 +40,7 @@ impl Segment2 {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
     pub origin: Point2,
     pub width: f64,
@@ -67,7 +67,7 @@ impl Rect {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Circle {
     pub center: Point2,
     pub radius: f64,
@@ -112,7 +112,7 @@ impl Polyline2 {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Geometry2 {
     Point(Point2),
     Segment(Segment2),
