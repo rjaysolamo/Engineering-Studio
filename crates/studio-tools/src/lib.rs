@@ -299,7 +299,7 @@ mod tests {
         let geometries = vec![Geometry2::Segment(Segment2::new(
             point(0.0, 0.0),
             point(20.0, 0.0),
-        )?)?];
+        )?)];
 
         for scale in [0.5, 1.0, 2.0, 8.0] {
             let viewport = viewport(scale, YAxisDirection::Down)?;
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn screen_hit_testing_supports_both_y_axis_directions() -> anyhow::Result<()> {
-        let geometries = vec![Geometry2::Point(point(5.0, 4.0))?];
+        let geometries = vec![Geometry2::Point(point(5.0, 4.0))];
 
         for direction in [YAxisDirection::Down, YAxisDirection::Up] {
             let viewport = viewport(2.0, direction)?;
