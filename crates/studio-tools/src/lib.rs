@@ -3,6 +3,7 @@
 use anyhow::bail;
 use studio_core::Result;
 use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
+use studio_render::{ScreenPoint, Viewport};
 
 /// Creates a line segment from two distinct world-space points.
 pub fn create_line(start: Point2, end: Point2) -> Result<Geometry2> {
@@ -77,6 +78,25 @@ pub fn hit_test(geometries: &[Geometry2], point: Point2, tolerance: f64) -> Resu
     Ok(nearest)
 }
 
+/// Hit-tests a screen-space pointer using a tolerance measured in pixels.
+///
+/// The pointer is converted to world-space millimeters and the pixel tolerance
+/// is scaled by the viewport zoom before delegating to [`hit_test`].
+pub fn hit_test_screen(
+    geometries: &[Geometry2],
+    point: ScreenPoint,
+    viewport: Viewport,
+    tolerance_pixels: f64,
+) -> Result<Option<usize>> {
+    if !tolerance_pixels.is_finite() || tolerance_pixels < 0.0 {
+        bail!("screen hit-test tolerance must be finite and non-negative");
+    }
+
+    let world_point = viewport.inverse_transform_point(point)?;
+    let world_tolerance = tolerance_pixels / viewport.pixels_per_mm();
+    hit_test(geometries, world_point, world_tolerance)
+}
+
 fn distance_to_geometry(point: Point2, geometry: &Geometry2) -> f64 {
     match geometry {
         Geometry2::Point(target) => point_distance(point, *target),
@@ -142,7 +162,8 @@ fn point_segment_distance(point: Point2, start: Point2, end: Point2) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{create_circle, create_line, create_polyline, create_rectangle, hit_test};
+    use super::{create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen};
+    use studio_render::{ScreenPoint, Viewport, YAxisDirection};
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 
     fn point(x: f64, y: f64) -> Point2 {
@@ -266,6 +287,52 @@ mod tests {
         assert!(hit_test(&[], point(f64::NAN, 0.0), 1.0).is_err());
         assert!(hit_test(&[], point(0.0, 0.0), -1.0).is_err());
         assert!(hit_test(&[], point(0.0, 0.0), f64::INFINITY).is_err());
+    }
+
+
+    fn viewport(scale: f64, direction: YAxisDirection) -> anyhow::Result<Viewport> {
+        Viewport::new(ScreenPoint::new(100.0, 200.0)?, scale, direction)
+    }
+
+    #[test]
+    fn screen_hit_testing_is_consistent_across_zoom_levels() -> anyhow::Result<()> {
+        let geometries = vec![Geometry2::Segment(Segment2::new(
+            point(0.0, 0.0),
+            point(20.0, 0.0),
+        )?)?];
+
+        for scale in [0.5, 1.0, 2.0, 8.0] {
+            let viewport = viewport(scale, YAxisDirection::Down)?;
+            let pointer = ScreenPoint::new(110.0, 200.0 + 3.0 * scale)?;
+            assert_eq!(hit_test_screen(&geometries, pointer, viewport, 2.0)?, None);
+
+            let pointer = ScreenPoint::new(110.0, 200.0 + 1.0 * scale)?;
+            assert_eq!(hit_test_screen(&geometries, pointer, viewport, 2.0)?, Some(0));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn screen_hit_testing_supports_both_y_axis_directions() -> anyhow::Result<()> {
+        let geometries = vec![Geometry2::Point(point(5.0, 4.0))?];
+
+        for direction in [YAxisDirection::Down, YAxisDirection::Up] {
+            let viewport = viewport(2.0, direction)?;
+            let pointer = viewport.transform_point(point(5.0, 4.0))?;
+            assert_eq!(hit_test_screen(&geometries, pointer, viewport, 0.0)?, Some(0));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn screen_hit_testing_rejects_invalid_tolerance() -> anyhow::Result<()> {
+        let viewport = viewport(1.0, YAxisDirection::Down)?;
+        let pointer = ScreenPoint::new(100.0, 200.0)?;
+
+        assert!(hit_test_screen(&[], pointer, viewport, -1.0).is_err());
+        assert!(hit_test_screen(&[], pointer, viewport, f64::NAN).is_err());
+        assert!(hit_test_screen(&[], pointer, viewport, f64::INFINITY).is_err());
+        Ok(())
     }
 
     #[test]
