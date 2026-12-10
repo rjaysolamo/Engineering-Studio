@@ -13,6 +13,7 @@ studio-document = { path = "../studio-document" }
 
 [dev-dependencies]
 studio-core.workspace = true
+studio-geometry = { path = "../studio-geometry" }
 
 [lints]
 workspace = true
