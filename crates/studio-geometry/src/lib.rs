@@ -125,7 +125,7 @@ mod tests {
     use super::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 
     fn point(x: f64, y: f64) -> anyhow::Result<Point2> {
-        Ok(Point2::new(x, y)?)
+        Point2::new(x, y)
     }
 
     #[test]
