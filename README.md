@@ -1,3 +1,5 @@
+![Engineering Studio](assets/engineering-studio-logo.png)
+
 # Engineering Studio
 
 A cross-platform engineering drafting and layout application for Architecture, Civil Engineering, and Electrical Engineering.
