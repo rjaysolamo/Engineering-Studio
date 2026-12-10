@@ -302,7 +302,8 @@ fn point_segment_distance(point: Point2, start: Point2, end: Point2) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::{
-        create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen,\n        select_in_rectangle, SelectionMode,
+        create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen,
+        select_in_rectangle, SelectionMode,
     };
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
     use studio_render::{ScreenPoint, Viewport, YAxisDirection};
