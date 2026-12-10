@@ -302,7 +302,7 @@ fn point_segment_distance(point: Point2, start: Point2, end: Point2) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::{
-        create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen,
+        create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen,\n        select_in_rectangle, SelectionMode,
     };
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
     use studio_render::{ScreenPoint, Viewport, YAxisDirection};
@@ -489,4 +489,50 @@ mod tests {
         assert_eq!(hit_test(&geometries, point(5.0, 0.0), 0.1)?, Some(0));
         Ok(())
     }
+
+    #[test]
+    fn window_and_crossing_selection_distinguish_containment_from_overlap() -> anyhow::Result<()> {
+        let geometries = vec![
+            Geometry2::Point(point(5.0, 5.0)),
+            Geometry2::Segment(Segment2::new(point(-2.0, 5.0), point(12.0, 5.0))?),
+            Geometry2::Rectangle(Rect::new(point(2.0, 2.0), 2.0, 2.0)?),
+            Geometry2::Circle(Circle::new(point(9.0, 5.0), 2.0)?),
+            Geometry2::Polyline(Polyline2::new(vec![point(1.0, 1.0), point(3.0, 3.0)])?),
+            Geometry2::Point(point(20.0, 20.0)),
+        ];
+
+        assert_eq!(
+            select_in_rectangle(&geometries, point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Window)?,
+            vec![0, 2, 4]
+        );
+        assert_eq!(
+            select_in_rectangle(&geometries, point(10.0, 10.0), point(0.0, 0.0), SelectionMode::Crossing)?,
+            vec![0, 1, 2, 3, 4]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn crossing_selection_includes_boundary_contact() -> anyhow::Result<()> {
+        let geometries = vec![
+            Geometry2::Segment(Segment2::new(point(-2.0, 0.0), point(12.0, 0.0))?),
+            Geometry2::Circle(Circle::new(point(12.0, 5.0), 2.0)?),
+            Geometry2::Point(point(11.0, 5.0)),
+        ];
+
+        assert_eq!(
+            select_in_rectangle(&geometries, point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Crossing)?,
+            vec![0, 1]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn marquee_selection_rejects_invalid_rectangles_and_geometry() {
+        assert!(select_in_rectangle(&[], point(0.0, 0.0), point(0.0, 10.0), SelectionMode::Window).is_err());
+        assert!(select_in_rectangle(&[], point(0.0, 0.0), point(f64::INFINITY, 10.0), SelectionMode::Window).is_err());
+        assert!(select_in_rectangle(&[Geometry2::Point(point(f64::NAN, 0.0))], point(0.0, 0.0), point(10.0, 10.0), SelectionMode::Crossing).is_err());
+        assert!(select_in_rectangle(&[], point(0.0, 0.0), point(10.0, f64::MAX), SelectionMode::Crossing).is_err());
+    }
+
 }
