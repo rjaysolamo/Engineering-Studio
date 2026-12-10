@@ -10,7 +10,7 @@ default = []
 desktop = ["dep:dioxus", "dep:katang-style", "dep:studio-core", "dep:studio-geometry", "dep:studio-render"]
 
 [dependencies]
-dioxus = { workspace = true, optional = true, features = ["desktop", "launch", "macro", "html", "signals"] }
+dioxus = { workspace = true, optional = true, features = ["desktop", "launch", "macro", "html", "hooks", "signals"] }
 katang-style = { workspace = true, optional = true }
 studio-core = { workspace = true, optional = true }
 studio-geometry = { path = "../../crates/studio-geometry", optional = true }
