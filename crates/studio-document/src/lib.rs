@@ -1,5 +1,5 @@
-use studio_core::{EngineeringDiscipline, Result};
 use serde::{Deserialize, Serialize};
+use studio_core::{EngineeringDiscipline, Result};
 use studio_geometry::Geometry2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -165,7 +165,10 @@ impl Document {
             if layer.id.trim().is_empty() || layer.name.trim().is_empty() {
                 anyhow::bail!("layer ID and name must not be empty");
             }
-            if self.layers[..index].iter().any(|existing| existing.id == layer.id) {
+            if self.layers[..index]
+                .iter()
+                .any(|existing| existing.id == layer.id)
+            {
                 anyhow::bail!("layer ID must be unique within a document");
             }
         }
@@ -174,7 +177,10 @@ impl Document {
             if entity.id.trim().is_empty() || entity.layer_id.trim().is_empty() {
                 anyhow::bail!("entity ID and layer ID must not be empty");
             }
-            if self.entities[..index].iter().any(|existing| existing.id == entity.id) {
+            if self.entities[..index]
+                .iter()
+                .any(|existing| existing.id == entity.id)
+            {
                 anyhow::bail!("entity ID must be unique within a document");
             }
             if self.layer(&entity.layer_id).is_none() {
