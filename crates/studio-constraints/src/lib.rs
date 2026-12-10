@@ -38,7 +38,11 @@ impl SnapSettings {
         if modes.contains(&SnapMode::Grid) && grid_spacing.is_none() {
             return Err("grid snapping requires a grid spacing".into());
         }
-        Ok(Self { tolerance, modes, grid_spacing })
+        Ok(Self {
+            tolerance,
+            modes,
+            grid_spacing,
+        })
     }
 }
 
@@ -71,7 +75,11 @@ pub fn snap_point(
                 continue;
             }
             if best.is_none_or(|current| distance < current.distance) {
-                best = Some(SnapResult { point: candidate, mode: *mode, distance });
+                best = Some(SnapResult {
+                    point: candidate,
+                    mode: *mode,
+                    distance,
+                });
             }
         }
     }
@@ -87,7 +95,8 @@ fn candidates(
     let mut points = Vec::new();
     match mode {
         SnapMode::Grid => {
-            let spacing = settings.grid_spacing
+            let spacing = settings
+                .grid_spacing
                 .ok_or_else(|| "grid snapping requires a grid spacing".to_owned())?;
             let point = Point2 {
                 x: (cursor.x / spacing).round() * spacing,
@@ -112,7 +121,9 @@ fn candidates(
         SnapMode::Midpoint => {
             for geometry in geometries {
                 match geometry {
-                    Geometry2::Segment(segment) => points.push(midpoint(segment.start, segment.end)),
+                    Geometry2::Segment(segment) => {
+                        points.push(midpoint(segment.start, segment.end))
+                    }
                     Geometry2::Rectangle(rect) => {
                         let corners = rect_corners(*rect);
                         for (index, start) in corners.iter().copied().enumerate() {
@@ -190,18 +201,23 @@ fn validate_geometry(geometry: &Geometry2) -> Result<()> {
         }
         Geometry2::Rectangle(rect) => {
             validate_point(rect.origin)?;
-            if !rect.width.is_finite() || !rect.height.is_finite()
-                || rect.width < 0.0 || rect.height < 0.0
+            if !rect.width.is_finite()
+                || !rect.height.is_finite()
+                || rect.width < 0.0
+                || rect.height < 0.0
                 || !(rect.origin.x + rect.width).is_finite()
                 || !(rect.origin.y + rect.height).is_finite()
             {
-                return Err("rectangle dimensions and bounds must be finite and non-negative".into());
+                return Err(
+                    "rectangle dimensions and bounds must be finite and non-negative".into(),
+                );
             }
             Ok(())
         }
         Geometry2::Circle(circle) => {
             validate_point(circle.center)?;
-            if !circle.radius.is_finite() || circle.radius <= 0.0
+            if !circle.radius.is_finite()
+                || circle.radius <= 0.0
                 || !(circle.center.x - circle.radius).is_finite()
                 || !(circle.center.x + circle.radius).is_finite()
                 || !(circle.center.y - circle.radius).is_finite()
@@ -228,9 +244,15 @@ fn rect_corners(rect: Rect) -> [Point2; 4] {
     let top = rect.origin.y + rect.height;
     [
         rect.origin,
-        Point2 { x: right, y: rect.origin.y },
+        Point2 {
+            x: right,
+            y: rect.origin.y,
+        },
         Point2 { x: right, y: top },
-        Point2 { x: rect.origin.x, y: top },
+        Point2 {
+            x: rect.origin.x,
+            y: top,
+        },
     ]
 }
 
@@ -242,7 +264,10 @@ fn rect_center(rect: Rect) -> Point2 {
 }
 
 fn midpoint(a: Point2, b: Point2) -> Point2 {
-    Point2 { x: a.x / 2.0 + b.x / 2.0, y: a.y / 2.0 + b.y / 2.0 }
+    Point2 {
+        x: a.x / 2.0 + b.x / 2.0,
+        y: a.y / 2.0 + b.y / 2.0,
+    }
 }
 
 fn geometry_segments(geometries: &[Geometry2]) -> Vec<Segment2> {
@@ -261,7 +286,10 @@ fn geometry_segments(geometries: &[Geometry2]) -> Vec<Segment2> {
             }
             Geometry2::Polyline(polyline) => {
                 for pair in polyline.points.windows(2) {
-                    segments.push(Segment2 { start: pair[0], end: pair[1] });
+                    segments.push(Segment2 {
+                        start: pair[0],
+                        end: pair[1],
+                    });
                 }
             }
             Geometry2::Point(_) | Geometry2::Circle(_) => {}
@@ -295,7 +323,10 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
         return Ok(None);
     }
 
-    let point = Point2 { x: a.start.x + t * rx, y: a.start.y + t * ry };
+    let point = Point2 {
+        x: a.start.x + t * rx,
+        y: a.start.y + t * ry,
+    };
     validate_point(point)?;
     Ok(Some(point))
 }
@@ -310,7 +341,11 @@ mod tests {
     }
 
     fn config(tolerance: f64, mode: SnapMode) -> studio_core::Result<SnapSettings> {
-        SnapSettings::new(tolerance, vec![mode], (mode == SnapMode::Grid).then_some(10.0))
+        SnapSettings::new(
+            tolerance,
+            vec![mode],
+            (mode == SnapMode::Grid).then_some(10.0),
+        )
     }
 
     #[test]
@@ -323,7 +358,8 @@ mod tests {
     }
 
     #[test]
-    fn endpoint_snap_supports_points_segments_rectangles_and_polylines() -> studio_core::Result<()> {
+    fn endpoint_snap_supports_points_segments_rectangles_and_polylines() -> studio_core::Result<()>
+    {
         let segment = Geometry2::Segment(Segment2::new(p(2.0, 3.0), p(8.0, 3.0))?);
         let polyline = Geometry2::Polyline(Polyline2::new(vec![p(1.0, 1.0), p(4.0, 1.0)])?);
         let settings = config(0.2, SnapMode::Endpoint)?;
@@ -348,8 +384,14 @@ mod tests {
         let settings = config(0.2, SnapMode::Center)?;
         let rect_result = snap_point(p(4.1, 2.0), &[rect], &settings)?;
         let circle_result = snap_point(p(20.1, 10.0), &[circle], &settings)?;
-        assert_eq!(rect_result.ok_or_else(|| "missing rectangle center")?.point, p(4.0, 2.0));
-        assert_eq!(circle_result.ok_or_else(|| "missing circle center")?.point, p(20.0, 10.0));
+        assert_eq!(
+            rect_result.ok_or_else(|| "missing rectangle center")?.point,
+            p(4.0, 2.0)
+        );
+        assert_eq!(
+            circle_result.ok_or_else(|| "missing circle center")?.point,
+            p(20.0, 10.0)
+        );
         Ok(())
     }
 
@@ -359,7 +401,10 @@ mod tests {
         let vertical = Geometry2::Segment(Segment2::new(p(4.0, 0.0), p(4.0, 10.0))?);
         let settings = config(0.2, SnapMode::Intersection)?;
         let result = snap_point(p(4.1, 5.0), &[horizontal, vertical], &settings)?;
-        assert_eq!(result.ok_or_else(|| "missing intersection")?.point, p(4.0, 5.0));
+        assert_eq!(
+            result.ok_or_else(|| "missing intersection")?.point,
+            p(4.0, 5.0)
+        );
         Ok(())
     }
 
@@ -369,7 +414,12 @@ mod tests {
         let line = Geometry2::Segment(Segment2::new(p(3.0, -2.0), p(3.0, 2.0))?);
         let settings = config(0.1, SnapMode::Intersection)?;
         let result = snap_point(p(3.0, 0.1), &[rect, line], &settings)?;
-        assert_eq!(result.ok_or_else(|| "missing rectangle intersection")?.point, p(3.0, 0.0));
+        assert_eq!(
+            result
+                .ok_or_else(|| "missing rectangle intersection")?
+                .point,
+            p(3.0, 0.0)
+        );
         Ok(())
     }
 
@@ -390,7 +440,9 @@ mod tests {
         assert!(SnapSettings::new(1.0, Vec::new(), None).is_err());
         assert!(SnapSettings::new(1.0, vec![SnapMode::Grid], None).is_err());
         assert!(SnapSettings::new(1.0, vec![SnapMode::Grid], Some(0.0)).is_err());
-        assert!(SnapSettings::new(1.0, vec![SnapMode::Endpoint, SnapMode::Endpoint], None).is_err());
+        assert!(
+            SnapSettings::new(1.0, vec![SnapMode::Endpoint, SnapMode::Endpoint], None).is_err()
+        );
         let invalid = Geometry2::Point(p(f64::INFINITY, 0.0));
         assert!(snap_point(p(0.0, 0.0), &[invalid], &config(1.0, SnapMode::Endpoint)?).is_err());
         Ok(())
