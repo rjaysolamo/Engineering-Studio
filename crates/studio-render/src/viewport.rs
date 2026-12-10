@@ -293,7 +293,11 @@ mod tests {
 
     #[test]
     fn rejects_inverse_transform_overflow() -> anyhow::Result<()> {
-        let viewport = viewport(YAxisDirection::Down)?;
+        let viewport = Viewport::new(
+            ScreenPoint::new(0.0, 0.0)?,
+            0.5,
+            YAxisDirection::Down,
+        )?;
         let screen = ScreenPoint::new(f64::MAX, f64::MAX)?;
 
         assert!(viewport.inverse_transform_point(screen).is_err());
