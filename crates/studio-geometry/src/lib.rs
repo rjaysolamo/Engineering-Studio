@@ -1,6 +1,7 @@
+use serde::{Deserialize, Serialize};
 use studio_core::Result;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Point2 {
     pub x: f64,
     pub y: f64,
@@ -15,7 +16,7 @@ impl Point2 {
         Ok(Self { x, y })
     }
 
-    fn validate(self) -> Result<()> {
+    pub fn validate(self) -> Result<()> {
         if !self.x.is_finite() || !self.y.is_finite() {
             anyhow::bail!("point coordinates must be finite");
         }
@@ -92,7 +93,7 @@ impl Circle {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Polyline2 {
     pub points: Vec<Point2>,
 }
@@ -118,6 +119,23 @@ pub enum Geometry2 {
     Rectangle(Rect),
     Circle(Circle),
     Polyline(Polyline2),
+}
+
+impl Geometry2 {
+    /// Revalidates geometry after deserialization or external construction.
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Self::Point(point) => Point2::new(point.x, point.y).map(|_| ()),
+            Self::Segment(segment) => Segment2::new(segment.start, segment.end).map(|_| ()),
+            Self::Rectangle(rectangle) => {
+                Rect::new(rectangle.origin, rectangle.width, rectangle.height).map(|_| ())
+            }
+            Self::Circle(circle) => {
+                Circle::new(circle.center, circle.radius).map(|_| ())
+            }
+            Self::Polyline(polyline) => Polyline2::new(polyline.points.clone()).map(|_| ()),
+        }
+    }
 }
 
 #[cfg(test)]
