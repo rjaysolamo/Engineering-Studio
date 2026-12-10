@@ -8,7 +8,7 @@ Built with Rust, Dioxus for desktop and web interfaces, and KATANG for Rust-nati
 
 ## Workspace
 
-- apps/studio-desktop — Dioxus drafting workspace with native `.estudio` New, Open, Save, and Save As actions.
+- apps/studio-desktop — Dioxus drafting workspace with native `.estudio` project actions, entity selection/deletion, and undo/redo.
 - apps/studio-web — Dioxus WebAssembly shell.
 - crates/studio-core — shared traits, types, and Result alias.
 - crates/studio-document — project and drawing document model.
