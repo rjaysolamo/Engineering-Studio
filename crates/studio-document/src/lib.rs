@@ -37,7 +37,11 @@ mod tests {
 
     #[test]
     fn new_documents_use_metric_units() {
-        let document = Document::new("project-1", "House plan", EngineeringDiscipline::Architecture);
+        let document = Document::new(
+            "project-1",
+            "House plan",
+            EngineeringDiscipline::Architecture,
+        );
 
         assert_eq!(document.units, UnitSystem::Metric);
         assert_eq!(document.discipline, EngineeringDiscipline::Architecture);
