@@ -20,23 +20,23 @@ pub struct SnapSettings {
 impl SnapSettings {
     pub fn new(tolerance: f64, modes: Vec<SnapMode>, grid_spacing: Option<f64>) -> Result<Self> {
         if !tolerance.is_finite() || tolerance <= 0.0 {
-            return Err("snap tolerance must be finite and positive".into());
+            return Err("snap tolerance must be finite and positive".to_owned().into());
         }
         if modes.is_empty() {
-            return Err("at least one snap mode must be enabled".into());
+            return Err("at least one snap mode must be enabled".to_owned().into());
         }
         for (index, mode) in modes.iter().enumerate() {
             if modes[..index].contains(mode) {
-                return Err("snap modes must not contain duplicates".into());
+                return Err("snap modes must not contain duplicates".to_owned().into());
             }
         }
         if let Some(spacing) = grid_spacing {
             if !spacing.is_finite() || spacing <= 0.0 {
-                return Err("grid spacing must be finite and positive".into());
+                return Err("grid spacing must be finite and positive".to_owned().into());
             }
         }
         if modes.contains(&SnapMode::Grid) && grid_spacing.is_none() {
-            return Err("grid snapping requires a grid spacing".into());
+            return Err("grid snapping requires a grid spacing".to_owned().into());
         }
         Ok(Self {
             tolerance,
@@ -164,30 +164,30 @@ fn candidates(
 
 fn validate_settings(settings: &SnapSettings) -> Result<()> {
     if !settings.tolerance.is_finite() || settings.tolerance <= 0.0 {
-        return Err("snap tolerance must be finite and positive".into());
+        return Err("snap tolerance must be finite and positive".to_owned().into());
     }
     if settings.modes.is_empty() {
-        return Err("at least one snap mode must be enabled".into());
+        return Err("at least one snap mode must be enabled".to_owned().into());
     }
     for (index, mode) in settings.modes.iter().enumerate() {
         if settings.modes[..index].contains(mode) {
-            return Err("snap modes must not contain duplicates".into());
+            return Err("snap modes must not contain duplicates".to_owned().into());
         }
     }
     if let Some(spacing) = settings.grid_spacing {
         if !spacing.is_finite() || spacing <= 0.0 {
-            return Err("grid spacing must be finite and positive".into());
+            return Err("grid spacing must be finite and positive".to_owned().into());
         }
     }
     if settings.modes.contains(&SnapMode::Grid) && settings.grid_spacing.is_none() {
-        return Err("grid snapping requires a grid spacing".into());
+        return Err("grid snapping requires a grid spacing".to_owned().into());
     }
     Ok(())
 }
 
 fn validate_point(point: Point2) -> Result<()> {
     if !point.x.is_finite() || !point.y.is_finite() {
-        return Err("snap coordinates must be finite".into());
+        return Err("snap coordinates must be finite".to_owned().into());
     }
     Ok(())
 }
@@ -223,13 +223,13 @@ fn validate_geometry(geometry: &Geometry2) -> Result<()> {
                 || !(circle.center.y - circle.radius).is_finite()
                 || !(circle.center.y + circle.radius).is_finite()
             {
-                return Err("circle radius and bounds must be finite and valid".into());
+                return Err("circle radius and bounds must be finite and valid".to_owned().into());
             }
             Ok(())
         }
         Geometry2::Polyline(polyline) => {
             if polyline.points.len() < 2 {
-                return Err("a polyline must contain at least two points".into());
+                return Err("a polyline must contain at least two points".to_owned().into());
             }
             for point in &polyline.points {
                 validate_point(*point)?;
@@ -307,7 +307,7 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
     let (sx, sy) = (b.end.x - b.start.x, b.end.y - b.start.y);
     let denominator = cross(rx, ry, sx, sy);
     if !denominator.is_finite() {
-        return Err("segment intersection calculation overflowed".into());
+        return Err("segment intersection calculation overflowed".to_owned().into());
     }
     if denominator == 0.0 {
         return Ok(None);
@@ -317,7 +317,7 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
     let t = cross(qpx, qpy, sx, sy) / denominator;
     let u = cross(qpx, qpy, rx, ry) / denominator;
     if !t.is_finite() || !u.is_finite() {
-        return Err("segment intersection calculation overflowed".into());
+        return Err("segment intersection calculation overflowed".to_owned().into());
     }
     if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
         return Ok(None);
