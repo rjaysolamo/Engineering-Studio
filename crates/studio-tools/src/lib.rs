@@ -104,9 +104,7 @@ fn distance_to_geometry(point: Point2, geometry: &Geometry2) -> f64 {
             .into_iter()
             .fold(f64::INFINITY, f64::min)
         }
-        Geometry2::Circle(circle) => {
-            (point_distance(point, circle.center) - circle.radius).abs()
-        }
+        Geometry2::Circle(circle) => (point_distance(point, circle.center) - circle.radius).abs(),
         Geometry2::Polyline(polyline) => polyline
             .points
             .windows(2)
@@ -144,9 +142,7 @@ fn point_segment_distance(point: Point2, start: Point2, end: Point2) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        create_circle, create_line, create_polyline, create_rectangle, hit_test,
-    };
+    use super::{create_circle, create_line, create_polyline, create_rectangle, hit_test};
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 
     fn point(x: f64, y: f64) -> Point2 {
