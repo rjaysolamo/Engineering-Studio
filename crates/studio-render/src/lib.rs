@@ -4,6 +4,9 @@ use anyhow::bail;
 use studio_core::Result;
 use studio_geometry::Geometry2;
 
+mod viewport;
+pub use viewport::{RenderPrimitive, ScreenPoint, ScreenStyle, Viewport, YAxisDirection};
+
 /// An RGBA color with normalized channels in the inclusive range 0.0..=1.0.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
