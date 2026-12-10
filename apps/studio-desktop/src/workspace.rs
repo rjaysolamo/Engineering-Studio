@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use studio_core::EngineeringDiscipline;
 use studio_document::{Document, DrawingEntity, Layer};
 use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
-use studio_storage::{load_document, save_document};
 use studio_render::{
     Color, RenderItem, RenderPrimitive, RenderScene, RenderStyle, ScreenPoint, ScreenStyle,
     Viewport, YAxisDirection,
 };
+use studio_storage::{load_document, save_document};
 
 const CANVAS_WIDTH: usize = 1200;
 const CANVAS_HEIGHT: usize = 800;
@@ -22,7 +22,9 @@ pub fn render() -> Element {
     let zoom_level = *zoom.read();
     let document_snapshot = document.read().clone();
     let project_name = document_snapshot.name.clone();
-    let project_location = project_path.read().as_ref()
+    let project_location = project_path
+        .read()
+        .as_ref()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "Unsaved project".to_string());
     let primitives = document_primitives(&document_snapshot, zoom_level);
@@ -295,7 +297,11 @@ fn LayerRow(name: String, color: String) -> Element {
 }
 
 fn empty_document() -> Document {
-    let mut document = Document::new("new-project", "Untitled drawing", EngineeringDiscipline::Architecture);
+    let mut document = Document::new(
+        "new-project",
+        "Untitled drawing",
+        EngineeringDiscipline::Architecture,
+    );
     if let Ok(layer) = Layer::new("walls", "Walls") {
         let _ = document.add_layer(layer);
     }
@@ -315,7 +321,14 @@ fn sample_document() -> Document {
             let _ = document.add_entity(entity);
         }
     };
-    if let Ok(rectangle) = Rect::new(Point2 { x: -180.0, y: -110.0 }, 360.0, 220.0) {
+    if let Ok(rectangle) = Rect::new(
+        Point2 {
+            x: -180.0,
+            y: -110.0,
+        },
+        360.0,
+        220.0,
+    ) {
         add("wall-outline", "walls", Geometry2::Rectangle(rectangle));
     }
     if let Ok(segment) = Segment2::new(Point2 { x: 0.0, y: -110.0 }, Point2 { x: 0.0, y: 110.0 }) {
@@ -328,10 +341,16 @@ fn sample_document() -> Document {
         add("detail-circle", "dimensions", Geometry2::Circle(circle));
     }
     if let Ok(polyline) = Polyline2::new(vec![
-        Point2 { x: -150.0, y: -72.0 },
+        Point2 {
+            x: -150.0,
+            y: -72.0,
+        },
         Point2 { x: -92.0, y: -72.0 },
         Point2 { x: -92.0, y: -25.0 },
-        Point2 { x: -150.0, y: -25.0 },
+        Point2 {
+            x: -150.0,
+            y: -25.0,
+        },
     ]) {
         add("guide-outline", "guides", Geometry2::Polyline(polyline));
     }
@@ -346,7 +365,10 @@ fn layer_color(layer_id: &str) -> &'static str {
     }
 }
 
-fn document_primitives(document: &Document, zoom: f64) -> studio_core::Result<Vec<RenderPrimitive>> {
+fn document_primitives(
+    document: &Document,
+    zoom: f64,
+) -> studio_core::Result<Vec<RenderPrimitive>> {
     let mut scene = RenderScene::new();
     for entity in document.entities() {
         let color = match layer_color(entity.layer_id()) {
@@ -354,7 +376,11 @@ fn document_primitives(document: &Document, zoom: f64) -> studio_core::Result<Ve
             "#d9a85b" => Color::new(0.88, 0.65, 0.32, 1.0)?,
             _ => Color::new(0.48, 0.62, 0.76, 1.0)?,
         };
-        let width = if entity.layer_id() == "walls" { 1.2 } else { 0.8 };
+        let width = if entity.layer_id() == "walls" {
+            1.2
+        } else {
+            0.8
+        };
         scene.add(RenderItem::new(
             entity.geometry().clone(),
             RenderStyle::new(color, None, width)?,
