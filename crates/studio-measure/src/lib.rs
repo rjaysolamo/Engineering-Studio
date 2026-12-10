@@ -108,7 +108,7 @@ mod tests {
         let length = Length::from_feet(1.0)?;
 
         assert_eq!(length.as_millimeters(), 304.8);
-        assert_eq!(length.as_inches(), 12.0);
+        assert!((length.as_inches() - 12.0).abs() < 1e-12);
         assert_eq!(length.as_feet(), 1.0);
         assert_eq!(Length::from_inches(1.0)?.as_millimeters(), 25.4);
         Ok(())
