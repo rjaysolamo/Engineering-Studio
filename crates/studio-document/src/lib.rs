@@ -118,7 +118,9 @@ mod tests {
         let mut document = document();
         document.add_layer(Layer::new("walls", "Walls")?)?;
 
-        assert!(document.add_layer(Layer::new("walls", "Interior walls")?).is_err());
+        assert!(document
+            .add_layer(Layer::new("walls", "Interior walls")?)
+            .is_err());
         assert_eq!(document.layers.len(), 1);
         Ok(())
     }
@@ -128,8 +130,14 @@ mod tests {
         let mut document = document();
         document.add_layer(Layer::new("walls", "Walls")?)?;
 
-        assert_eq!(document.layer("walls").map(|layer| layer.name.as_str()), Some("Walls"));
-        assert_eq!(document.remove_layer("walls").map(|layer| layer.id), Some("walls".into()));
+        assert_eq!(
+            document.layer("walls").map(|layer| layer.name.as_str()),
+            Some("Walls")
+        );
+        assert_eq!(
+            document.remove_layer("walls").map(|layer| layer.id),
+            Some("walls".into())
+        );
         assert!(document.layer("walls").is_none());
         assert!(document.remove_layer("missing").is_none());
         Ok(())
