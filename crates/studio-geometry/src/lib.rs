@@ -29,7 +29,11 @@ impl Rect {
             anyhow::bail!("rectangle dimensions must be finite and non-negative");
         }
 
-        Ok(Self { origin, width, height })
+        Ok(Self {
+            origin,
+            width,
+            height,
+        })
     }
 }
 
