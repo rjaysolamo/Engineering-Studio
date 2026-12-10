@@ -10,7 +10,7 @@ default = []
 desktop = ["dep:dioxus"]
 
 [dependencies]
-dioxus = { workspace = true, optional = true, features = ["desktop", "launch", "macro"] }
+dioxus = { workspace = true, optional = true, features = ["desktop", "launch", "macro", "html", "signals"] }
 katang-style.workspace = true
 
 [lints]
