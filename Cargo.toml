@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["apps/studio-desktop", "apps/studio-web", "crates/studio-core", "crates/studio-document", "crates/studio-geometry", "crates/studio-measure", "crates/studio-constraints", "crates/studio-render", "crates/studio-tools", "crates/studio-history", "crates/studio-storage", "crates/studio-export", "crates/studio-architecture", "crates/studio-civil", "crates/studio-electrical"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.86"
+repository = "https://github.com/rjaysolamo/Engineering-Studio"
+
+[workspace.dependencies]
+anyhow = "1"
+dioxus = { version = "0.7.10", default-features = false }
+katang-style = "0.1.0"
+studio-core = { path = "crates/studio-core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
