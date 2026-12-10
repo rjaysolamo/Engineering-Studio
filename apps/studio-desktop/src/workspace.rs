@@ -256,9 +256,11 @@ pub fn render() -> Element {
                             disabled: selected_id.is_none(),
                             onclick: move |_| {
                                 if let Some(id) = selected_entity.read().clone() {
-                                    let mut updated = history.read().current().clone();
-                                    if updated.remove_entity(&id).is_some() {
-                                        history.with_mut(|state| state.record(updated));
+                                    let deleted = {
+                                        let mut state = history.write();
+                                        delete_entity(&mut state, &id)
+                                    };
+                                    if deleted {
                                         selected_entity.set(None);
                                         status.set("Entity deleted".to_string());
                                         error.set(String::new());
@@ -376,6 +378,78 @@ fn LayerRow(name: String, color: String) -> Element {
             div { style: "flex:1;" }
             span { style: "color:#71829a;", "●" }
         }
+    }
+}
+
+fn delete_entity(history: &mut History<Document>, id: &str) -> bool {
+    let mut updated = history.current().clone();
+    if updated.remove_entity(id).is_none() {
+        return false;
+    }
+
+    history.record(updated);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::delete_entity;
+    use studio_core::EngineeringDiscipline;
+    use studio_document::{Document, DrawingEntity, Layer};
+    use studio_geometry::{Geometry2, Point2, Segment2};
+    use studio_history::History;
+
+    fn document() -> anyhow::Result<Document> {
+        let mut document = Document::new("test", "Test", EngineeringDiscipline::Architecture);
+        document.add_layer(Layer::new("walls", "Walls")?)?;
+        let geometry = Geometry2::Segment(Segment2::new(
+            Point2::new(0.0, 0.0)?,
+            Point2::new(10.0, 10.0)?,
+        )?);
+        document.add_entity(DrawingEntity::new("wall-1", "walls", geometry)?)?;
+        Ok(document)
+    }
+
+    #[test]
+    fn deleting_an_entity_can_be_undone_and_redone() -> anyhow::Result<()> {
+        let mut history = History::new(document()?);
+
+        assert!(delete_entity(&mut history, "wall-1"));
+        assert!(history.current().entity("wall-1").is_none());
+        assert!(history.undo());
+        assert!(history.current().entity("wall-1").is_some());
+        assert!(history.redo());
+        assert!(history.current().entity("wall-1").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn deleting_a_missing_entity_does_not_change_history() -> anyhow::Result<()> {
+        let mut history = History::new(document()?);
+
+        assert!(!delete_entity(&mut history, "missing"));
+        assert!(!history.can_undo());
+        assert!(history.current().entity("wall-1").is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_deletion_after_undo_clears_redo() -> anyhow::Result<()> {
+        let mut document = document()?;
+        let geometry = Geometry2::Segment(Segment2::new(
+            Point2::new(1.0, 1.0)?,
+            Point2::new(5.0, 5.0)?,
+        )?);
+        document.add_entity(DrawingEntity::new("wall-2", "walls", geometry)?)?;
+        let mut history = History::new(document);
+
+        assert!(delete_entity(&mut history, "wall-1"));
+        assert!(history.undo());
+        assert!(delete_entity(&mut history, "wall-2"));
+        assert!(!history.can_redo());
+        assert!(history.current().entity("wall-1").is_some());
+        assert!(history.current().entity("wall-2").is_none());
+        Ok(())
     }
 }
 
