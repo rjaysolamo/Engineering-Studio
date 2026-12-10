@@ -255,7 +255,8 @@ pub fn render() -> Element {
                         button {
                             disabled: selected_id.is_none(),
                             onclick: move |_| {
-                                if let Some(id) = selected_entity.read().clone() {
+                                let selected = selected_entity.read().clone();
+                                if let Some(id) = selected {
                                     let deleted = {
                                         let mut state = history.write();
                                         delete_entity(&mut state, &id)
