@@ -130,9 +130,7 @@ impl Geometry2 {
             Self::Rectangle(rectangle) => {
                 Rect::new(rectangle.origin, rectangle.width, rectangle.height).map(|_| ())
             }
-            Self::Circle(circle) => {
-                Circle::new(circle.center, circle.radius).map(|_| ())
-            }
+            Self::Circle(circle) => Circle::new(circle.center, circle.radius).map(|_| ()),
             Self::Polyline(polyline) => Polyline2::new(polyline.points.clone()).map(|_| ()),
         }
     }
