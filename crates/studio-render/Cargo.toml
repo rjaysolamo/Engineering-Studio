@@ -5,5 +5,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[dependencies]
+anyhow.workspace = true
+studio-core.workspace = true
+studio-geometry = { path = "../studio-geometry" }
+
 [lints]
 workspace = true
