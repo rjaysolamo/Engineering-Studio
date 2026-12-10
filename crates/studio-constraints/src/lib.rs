@@ -1,3 +1,4 @@
+use anyhow::anyhow;
 use studio_core::Result;
 use studio_geometry::{Geometry2, Point2, Rect, Segment2};
 
@@ -20,23 +21,23 @@ pub struct SnapSettings {
 impl SnapSettings {
     pub fn new(tolerance: f64, modes: Vec<SnapMode>, grid_spacing: Option<f64>) -> Result<Self> {
         if !tolerance.is_finite() || tolerance <= 0.0 {
-            return Err("snap tolerance must be finite and positive".to_owned().into());
+            return Err(anyhow!("snap tolerance must be finite and positive"));
         }
         if modes.is_empty() {
-            return Err("at least one snap mode must be enabled".to_owned().into());
+            return Err(anyhow!("at least one snap mode must be enabled"));
         }
         for (index, mode) in modes.iter().enumerate() {
             if modes[..index].contains(mode) {
-                return Err("snap modes must not contain duplicates".to_owned().into());
+                return Err(anyhow!("snap modes must not contain duplicates"));
             }
         }
         if let Some(spacing) = grid_spacing {
             if !spacing.is_finite() || spacing <= 0.0 {
-                return Err("grid spacing must be finite and positive".to_owned().into());
+                return Err(anyhow!("grid spacing must be finite and positive"));
             }
         }
         if modes.contains(&SnapMode::Grid) && grid_spacing.is_none() {
-            return Err("grid snapping requires a grid spacing".to_owned().into());
+            return Err(anyhow!("grid snapping requires a grid spacing"));
         }
         Ok(Self {
             tolerance,
@@ -97,7 +98,7 @@ fn candidates(
         SnapMode::Grid => {
             let spacing = settings
                 .grid_spacing
-                .ok_or_else(|| "grid snapping requires a grid spacing".to_owned())?;
+                .ok_or_else(|| anyhow!("grid snapping requires a grid spacing"))?;
             let point = Point2 {
                 x: (cursor.x / spacing).round() * spacing,
                 y: (cursor.y / spacing).round() * spacing,
@@ -164,30 +165,30 @@ fn candidates(
 
 fn validate_settings(settings: &SnapSettings) -> Result<()> {
     if !settings.tolerance.is_finite() || settings.tolerance <= 0.0 {
-        return Err("snap tolerance must be finite and positive".to_owned().into());
+        return Err(anyhow!("snap tolerance must be finite and positive"));
     }
     if settings.modes.is_empty() {
-        return Err("at least one snap mode must be enabled".to_owned().into());
+        return Err(anyhow!("at least one snap mode must be enabled"));
     }
     for (index, mode) in settings.modes.iter().enumerate() {
         if settings.modes[..index].contains(mode) {
-            return Err("snap modes must not contain duplicates".to_owned().into());
+            return Err(anyhow!("snap modes must not contain duplicates"));
         }
     }
     if let Some(spacing) = settings.grid_spacing {
         if !spacing.is_finite() || spacing <= 0.0 {
-            return Err("grid spacing must be finite and positive".to_owned().into());
+            return Err(anyhow!("grid spacing must be finite and positive"));
         }
     }
     if settings.modes.contains(&SnapMode::Grid) && settings.grid_spacing.is_none() {
-        return Err("grid snapping requires a grid spacing".to_owned().into());
+        return Err(anyhow!("grid snapping requires a grid spacing"));
     }
     Ok(())
 }
 
 fn validate_point(point: Point2) -> Result<()> {
     if !point.x.is_finite() || !point.y.is_finite() {
-        return Err("snap coordinates must be finite".to_owned().into());
+        return Err(anyhow!("snap coordinates must be finite"));
     }
     Ok(())
 }
@@ -223,13 +224,13 @@ fn validate_geometry(geometry: &Geometry2) -> Result<()> {
                 || !(circle.center.y - circle.radius).is_finite()
                 || !(circle.center.y + circle.radius).is_finite()
             {
-                return Err("circle radius and bounds must be finite and valid".to_owned().into());
+                return Err(anyhow!("circle radius and bounds must be finite and valid"));
             }
             Ok(())
         }
         Geometry2::Polyline(polyline) => {
             if polyline.points.len() < 2 {
-                return Err("a polyline must contain at least two points".to_owned().into());
+                return Err(anyhow!("a polyline must contain at least two points"));
             }
             for point in &polyline.points {
                 validate_point(*point)?;
@@ -307,7 +308,7 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
     let (sx, sy) = (b.end.x - b.start.x, b.end.y - b.start.y);
     let denominator = cross(rx, ry, sx, sy);
     if !denominator.is_finite() {
-        return Err("segment intersection calculation overflowed".to_owned().into());
+        return Err(anyhow!("segment intersection calculation overflowed"));
     }
     if denominator == 0.0 {
         return Ok(None);
@@ -317,7 +318,7 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
     let t = cross(qpx, qpy, sx, sy) / denominator;
     let u = cross(qpx, qpy, rx, ry) / denominator;
     if !t.is_finite() || !u.is_finite() {
-        return Err("segment intersection calculation overflowed".to_owned().into());
+        return Err(anyhow!("segment intersection calculation overflowed"));
     }
     if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
         return Ok(None);
@@ -333,6 +334,7 @@ fn segment_intersection(a: Segment2, b: Segment2) -> Result<Option<Point2>> {
 
 #[cfg(test)]
 mod tests {
+    use anyhow::anyhow;
     use super::{snap_point, SnapMode, SnapSettings};
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 
@@ -353,7 +355,7 @@ mod tests {
         let settings = config(1.0, SnapMode::Grid)?;
         let result = snap_point(p(10.4, 9.8), &[], &settings)?;
         assert_eq!(
-            result.ok_or_else(|| "missing snap".to_owned())?.point,
+            result.ok_or_else(|| anyhow!("missing snap"))?.point,
             p(10.0, 10.0)
         );
         assert!(snap_point(p(10.5, 9.8), &[], &config(0.2, SnapMode::Grid)?)?.is_none());
@@ -368,7 +370,7 @@ mod tests {
         let settings = config(0.2, SnapMode::Endpoint)?;
         let result = snap_point(p(2.1, 3.0), &[segment, polyline], &settings)?;
         assert_eq!(
-            result.ok_or_else(|| "missing endpoint".to_owned())?.point,
+            result.ok_or_else(|| anyhow!("missing endpoint"))?.point,
             p(2.0, 3.0)
         );
         Ok(())
@@ -380,7 +382,7 @@ mod tests {
         let settings = config(0.2, SnapMode::Midpoint)?;
         let result = snap_point(p(2.1, 1.0), &[segment], &settings)?;
         assert_eq!(
-            result.ok_or_else(|| "missing midpoint".to_owned())?.point,
+            result.ok_or_else(|| anyhow!("missing midpoint"))?.point,
             p(2.0, 1.0)
         );
         Ok(())
@@ -395,13 +397,13 @@ mod tests {
         let circle_result = snap_point(p(20.1, 10.0), &[circle], &settings)?;
         assert_eq!(
             rect_result
-                .ok_or_else(|| "missing rectangle center".to_owned())?
+                .ok_or_else(|| anyhow!("missing rectangle center"))?
                 .point,
             p(4.0, 2.0)
         );
         assert_eq!(
             circle_result
-                .ok_or_else(|| "missing circle center".to_owned())?
+                .ok_or_else(|| anyhow!("missing circle center"))?
                 .point,
             p(20.0, 10.0)
         );
@@ -416,7 +418,7 @@ mod tests {
         let result = snap_point(p(4.1, 5.0), &[horizontal, vertical], &settings)?;
         assert_eq!(
             result
-                .ok_or_else(|| "missing intersection".to_owned())?
+                .ok_or_else(|| anyhow!("missing intersection"))?
                 .point,
             p(4.0, 5.0)
         );
@@ -431,7 +433,7 @@ mod tests {
         let result = snap_point(p(3.0, 0.1), &[rect, line], &settings)?;
         assert_eq!(
             result
-                .ok_or_else(|| "missing rectangle intersection".to_owned())?
+                .ok_or_else(|| anyhow!("missing rectangle intersection"))?
                 .point,
             p(3.0, 0.0)
         );
@@ -442,7 +444,7 @@ mod tests {
     fn chooses_nearest_candidate_and_reports_distance() -> studio_core::Result<()> {
         let geometries = [Geometry2::Point(p(1.0, 0.0)), Geometry2::Point(p(1.5, 0.0))];
         let result = snap_point(p(1.4, 0.0), &geometries, &config(1.0, SnapMode::Endpoint)?)?;
-        let result = result.ok_or_else(|| "missing point snap".to_owned())?;
+        let result = result.ok_or_else(|| anyhow!("missing point snap"))?;
         assert_eq!(result.point, p(1.5, 0.0));
         assert!((result.distance - 0.1).abs() < 1e-12);
         Ok(())
