@@ -162,9 +162,11 @@ fn point_segment_distance(point: Point2, start: Point2, end: Point2) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen};
-    use studio_render::{ScreenPoint, Viewport, YAxisDirection};
+    use super::{
+        create_circle, create_line, create_polyline, create_rectangle, hit_test, hit_test_screen,
+    };
     use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
+    use studio_render::{ScreenPoint, Viewport, YAxisDirection};
 
     fn point(x: f64, y: f64) -> Point2 {
         Point2 { x, y }
@@ -288,7 +290,6 @@ mod tests {
         assert!(hit_test(&[], point(0.0, 0.0), -1.0).is_err());
         assert!(hit_test(&[], point(0.0, 0.0), f64::INFINITY).is_err());
     }
-
 
     fn viewport(scale: f64, direction: YAxisDirection) -> anyhow::Result<Viewport> {
         Viewport::new(ScreenPoint::new(100.0, 200.0)?, scale, direction)
