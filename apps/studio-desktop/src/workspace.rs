@@ -1,9 +1,13 @@
 use dioxus::prelude::*;
-use studio_geometry::{Circle, Geometry2, Point2, Rect, Segment2};
+use std::path::PathBuf;
+use studio_core::EngineeringDiscipline;
+use studio_document::{Document, DrawingEntity, Layer};
+use studio_geometry::{Circle, Geometry2, Point2, Polyline2, Rect, Segment2};
 use studio_render::{
     Color, RenderItem, RenderPrimitive, RenderScene, RenderStyle, ScreenPoint, ScreenStyle,
     Viewport, YAxisDirection,
 };
+use studio_storage::{load_document, save_document};
 
 const CANVAS_WIDTH: usize = 1200;
 const CANVAS_HEIGHT: usize = 800;
@@ -11,8 +15,19 @@ const CANVAS_HEIGHT: usize = 800;
 pub fn render() -> Element {
     let mut active_tool = use_signal(|| "Select");
     let mut zoom = use_signal(|| 1.0_f64);
+    let mut document = use_signal(sample_document);
+    let mut project_path = use_signal(|| None::<PathBuf>);
+    let mut status = use_signal(|| "Unsaved project".to_string());
+    let mut error = use_signal(String::new);
     let zoom_level = *zoom.read();
-    let primitives = sample_primitives(zoom_level);
+    let document_snapshot = document.read().clone();
+    let project_name = document_snapshot.name.clone();
+    let project_location = project_path
+        .read()
+        .as_ref()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| "Unsaved project".to_string());
+    let primitives = document_primitives(&document_snapshot, zoom_level);
 
     rsx! {
         div {
@@ -27,20 +42,78 @@ pub fn render() -> Element {
                 div { style: "width:1px;height:24px;background:#344154;" }
                 div {
                     style: "display:flex;flex-direction:column;gap:2px;",
-                    span { style: "font-size:12px;font-weight:600;", "Untitled drawing" }
-                    span { style: "font-size:10px;color:#8291a7;", "Unsaved project" }
+                    span { style: "font-size:12px;font-weight:600;", "{project_name}" }
+                    span { style: "font-size:10px;color:#8291a7;", "{project_location}" }
                 }
                 nav {
-                    style: "display:flex;align-items:center;gap:18px;margin-left:12px;color:#aebbd0;font-size:12px;",
-                    span { "File" }
-                    span { "Edit" }
-                    span { "View" }
-                    span { "Draw" }
-                    span { "Help" }
+                    style: "display:flex;align-items:center;gap:7px;margin-left:12px;",
+                    FileAction { label: "New", onclick: move |_| {
+                        document.set(empty_document());
+                        project_path.set(None);
+                        status.set("New project".to_string());
+                        error.set(String::new());
+                    } }
+                    FileAction { label: "Open", onclick: move |_| {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("Engineering Studio project", &["estudio"])
+                            .pick_file()
+                        {
+                            match load_document(&path) {
+                                Ok(loaded) => {
+                                    document.set(loaded);
+                                    project_path.set(Some(path));
+                                    status.set("Project opened".to_string());
+                                    error.set(String::new());
+                                }
+                                Err(problem) => error.set(format!("Open failed: {problem}")),
+                            }
+                        }
+                    } }
+                    FileAction { label: "Save", onclick: move |_| {
+                        let path = project_path.read().clone().or_else(|| {
+                            rfd::FileDialog::new()
+                                .add_filter("Engineering Studio project", &["estudio"])
+                                .set_file_name("Untitled.estudio")
+                                .save_file()
+                        });
+                        if let Some(path) = path {
+                            let mut path = path;
+                            if path.extension().and_then(|value| value.to_str()) != Some("estudio") {
+                                path.set_extension("estudio");
+                            }
+                            let snapshot = document.read().clone();
+                            match save_document(&path, &snapshot) {
+                                Ok(()) => {
+                                    project_path.set(Some(path));
+                                    status.set("Project saved".to_string());
+                                    error.set(String::new());
+                                }
+                                Err(problem) => error.set(format!("Save failed: {problem}")),
+                            }
+                        }
+                    } }
+                    FileAction { label: "Save As", onclick: move |_| {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("Engineering Studio project", &["estudio"])
+                            .set_file_name("Untitled.estudio")
+                            .save_file()
+                        {
+                            let mut path = path;
+                            if path.extension().is_none() { path.set_extension("estudio"); }
+                            match save_document(&path, &document.read()) {
+                                Ok(()) => {
+                                    project_path.set(Some(path));
+                                    status.set("Project saved".to_string());
+                                    error.set(String::new());
+                                }
+                                Err(problem) => error.set(format!("Save failed: {problem}")),
+                            }
+                        }
+                    } }
                 }
                 div { style: "flex:1;" }
                 span { style: "font-size:11px;color:#7f91a9;", "MILLIMETERS" }
-                span { style: "padding:6px 10px;border:1px solid #344154;border-radius:6px;font-size:11px;color:#dce6f4;", "LOCAL PROJECT" }
+                span { style: "padding:6px 10px;border:1px solid #344154;border-radius:6px;font-size:11px;color:#dce6f4;", "ESTUDIO PROJECT" }
             }
             div {
                 style: "display:flex;flex:1;min-height:0;",
@@ -59,7 +132,7 @@ pub fn render() -> Element {
                     style: "display:flex;flex:1;min-width:0;flex-direction:column;background:#0d131d;",
                     div {
                         style: "height:42px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid #253144;background:#131b28;",
-                        span { style: "font-size:11px;color:#dce6f4;font-weight:600;", "Drawing 1" }
+                        span { style: "font-size:11px;color:#dce6f4;font-weight:600;", "{project_name}" }
                         span { style: "font-size:10px;color:#73849b;", "●" }
                         div { style: "flex:1;" }
                         span { style: "font-size:10px;color:#8291a7;", "VIEW" }
@@ -118,9 +191,9 @@ pub fn render() -> Element {
                     }
                     footer {
                         style: "height:30px;flex-shrink:0;display:flex;align-items:center;gap:18px;padding:0 14px;border-top:1px solid #263247;background:#131b28;color:#8797ad;font-size:10px;",
-                        span { "READY" }
+                        span { "{status}" }
                         span { "·" }
-                        span { "5 OBJECTS" }
+                        span { "{document_snapshot.entities().len()} OBJECTS" }
                         div { style: "flex:1;" }
                         span { "X: 0.00 mm" }
                         span { "Y: 0.00 mm" }
@@ -140,25 +213,39 @@ pub fn render() -> Element {
                     section {
                         style: "padding:16px;border-bottom:1px solid #2a3546;",
                         h3 { style: "margin:0 0 14px;font-size:11px;letter-spacing:1px;color:#b9c7da;", "DOCUMENT" }
-                        PropertyRow { label: "Name", value: "Untitled drawing" }
-                        PropertyRow { label: "Discipline", value: "Architecture" }
-                        PropertyRow { label: "Units", value: "Millimeters" }
-                        PropertyRow { label: "Objects", value: "5" }
+                        PropertyRow { label: "Name", value: project_name.clone() }
+                        PropertyRow { label: "Discipline", value: format!("{:?}", document_snapshot.discipline) }
+                        PropertyRow { label: "Units", value: format!("{:?}", document_snapshot.units) }
+                        PropertyRow { label: "Objects", value: document_snapshot.entities().len().to_string() }
                     }
                     section {
                         style: "padding:16px;",
                         h3 { style: "margin:0 0 12px;font-size:11px;letter-spacing:1px;color:#b9c7da;", "LAYERS" }
-                        LayerRow { name: "Walls", color: "#4db6e5" }
-                        LayerRow { name: "Dimensions", color: "#d9a85b" }
-                        LayerRow { name: "Guides", color: "#8b9bb0" }
+                        for layer in document_snapshot.layers.iter() {
+                            LayerRow { name: layer.name.clone(), color: layer_color(&layer.id).to_string() }
+                        }
                     }
                     div { style: "flex:1;" }
                     div {
                         style: "padding:12px 16px;border-top:1px solid #2a3546;color:#687990;font-size:9px;",
-                        "ENGINEERING STUDIO  ·  M9"
+                        if !error.read().is_empty() {
+                            span { style: "display:block;color:#fca5a5;line-height:1.5;", "{error}" }
+                        }
+                        "ENGINEERING STUDIO  ·  M13"
                     }
                 }
             }
+        }
+    }
+}
+
+#[component]
+fn FileAction(label: &'static str, onclick: EventHandler<MouseEvent>) -> Element {
+    rsx! {
+        button {
+            onclick: move |event| onclick.call(event),
+            style: "padding:6px 9px;border:1px solid #344154;border-radius:5px;background:#1b2635;color:#c5d2e4;font-size:10px;cursor:pointer;",
+            "{label}"
         }
     }
 }
@@ -186,7 +273,7 @@ fn ToolButton(
 }
 
 #[component]
-fn PropertyRow(label: &'static str, value: &'static str) -> Element {
+fn PropertyRow(label: &'static str, value: String) -> Element {
     rsx! {
         div {
             style: "display:flex;justify-content:space-between;gap:8px;margin:9px 0;font-size:10px;",
@@ -197,7 +284,7 @@ fn PropertyRow(label: &'static str, value: &'static str) -> Element {
 }
 
 #[component]
-fn LayerRow(name: &'static str, color: &'static str) -> Element {
+fn LayerRow(name: String, color: String) -> Element {
     rsx! {
         div {
             style: "display:flex;align-items:center;gap:8px;margin:10px 0;font-size:10px;color:#cbd6e5;",
@@ -209,47 +296,96 @@ fn LayerRow(name: &'static str, color: &'static str) -> Element {
     }
 }
 
-fn sample_primitives(zoom: f64) -> studio_core::Result<Vec<RenderPrimitive>> {
-    let blue = Color::new(0.30, 0.72, 0.92, 1.0)?;
-    let amber = Color::new(0.88, 0.65, 0.32, 1.0)?;
-    let muted = Color::new(0.48, 0.62, 0.76, 1.0)?;
-    let wall = RenderStyle::new(blue, None, 1.2)?;
-    let detail = RenderStyle::new(amber, None, 0.8)?;
-    let guide = RenderStyle::new(muted, None, 0.6)?;
+fn empty_document() -> Document {
+    let mut document = Document::new(
+        "new-project",
+        "Untitled drawing",
+        EngineeringDiscipline::Architecture,
+    );
+    if let Ok(layer) = Layer::new("walls", "Walls") {
+        let _ = document.add_layer(layer);
+    }
+    document
+}
+
+fn sample_document() -> Document {
+    let mut document = empty_document();
+    if let Ok(layer) = Layer::new("dimensions", "Dimensions") {
+        let _ = document.add_layer(layer);
+    }
+    if let Ok(layer) = Layer::new("guides", "Guides") {
+        let _ = document.add_layer(layer);
+    }
+    let mut add = |id: &str, layer: &str, geometry: Geometry2| {
+        if let Ok(entity) = DrawingEntity::new(id, layer, geometry) {
+            let _ = document.add_entity(entity);
+        }
+    };
+    if let Ok(rectangle) = Rect::new(
+        Point2 {
+            x: -180.0,
+            y: -110.0,
+        },
+        360.0,
+        220.0,
+    ) {
+        add("wall-outline", "walls", Geometry2::Rectangle(rectangle));
+    }
+    if let Ok(segment) = Segment2::new(Point2 { x: 0.0, y: -110.0 }, Point2 { x: 0.0, y: 110.0 }) {
+        add("wall-divider", "walls", Geometry2::Segment(segment));
+    }
+    if let Ok(segment) = Segment2::new(Point2 { x: -180.0, y: 0.0 }, Point2 { x: -35.0, y: 0.0 }) {
+        add("dimension-line", "dimensions", Geometry2::Segment(segment));
+    }
+    if let Ok(circle) = Circle::new(Point2 { x: 95.0, y: 48.0 }, 28.0) {
+        add("detail-circle", "dimensions", Geometry2::Circle(circle));
+    }
+    if let Ok(polyline) = Polyline2::new(vec![
+        Point2 {
+            x: -150.0,
+            y: -72.0,
+        },
+        Point2 { x: -92.0, y: -72.0 },
+        Point2 { x: -92.0, y: -25.0 },
+        Point2 {
+            x: -150.0,
+            y: -25.0,
+        },
+    ]) {
+        add("guide-outline", "guides", Geometry2::Polyline(polyline));
+    }
+    document
+}
+
+fn layer_color(layer_id: &str) -> &'static str {
+    match layer_id {
+        "walls" => "#4db6e5",
+        "dimensions" => "#d9a85b",
+        _ => "#8b9bb0",
+    }
+}
+
+fn document_primitives(
+    document: &Document,
+    zoom: f64,
+) -> studio_core::Result<Vec<RenderPrimitive>> {
     let mut scene = RenderScene::new();
-
-    scene.add(RenderItem::new(
-        Geometry2::Rectangle(Rect::new(Point2::new(-180.0, -110.0)?, 360.0, 220.0)?),
-        wall,
-    ));
-    scene.add(RenderItem::new(
-        Geometry2::Segment(Segment2::new(
-            Point2::new(0.0, -110.0)?,
-            Point2::new(0.0, 110.0)?,
-        )?),
-        wall,
-    ));
-    scene.add(RenderItem::new(
-        Geometry2::Segment(Segment2::new(
-            Point2::new(-180.0, 0.0)?,
-            Point2::new(-35.0, 0.0)?,
-        )?),
-        detail,
-    ));
-    scene.add(RenderItem::new(
-        Geometry2::Circle(Circle::new(Point2::new(95.0, 48.0)?, 28.0)?),
-        detail,
-    ));
-    scene.add(RenderItem::new(
-        Geometry2::Polyline(studio_geometry::Polyline2::new(vec![
-            Point2::new(-150.0, -72.0)?,
-            Point2::new(-92.0, -72.0)?,
-            Point2::new(-92.0, -25.0)?,
-            Point2::new(-150.0, -25.0)?,
-        ])?),
-        guide,
-    ));
-
+    for entity in document.entities() {
+        let color = match layer_color(entity.layer_id()) {
+            "#4db6e5" => Color::new(0.30, 0.72, 0.92, 1.0)?,
+            "#d9a85b" => Color::new(0.88, 0.65, 0.32, 1.0)?,
+            _ => Color::new(0.48, 0.62, 0.76, 1.0)?,
+        };
+        let width = if entity.layer_id() == "walls" {
+            1.2
+        } else {
+            0.8
+        };
+        scene.add(RenderItem::new(
+            entity.geometry().clone(),
+            RenderStyle::new(color, None, width)?,
+        ));
+    }
     let viewport = Viewport::new(
         ScreenPoint::new(600.0, 400.0)?,
         1.4 * zoom,
